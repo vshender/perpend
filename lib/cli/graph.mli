@@ -4,13 +4,15 @@
     of the manifest: which module depends on which.  The report follows the
     manifest, module by module, so that the two can be read side by side.  It
     also lists the files that have no single module: their facts are missing
-    from the graph, and the manifest is the place to fix that. *)
+    from the graph, and the manifest is the place to fix that.  The files that
+    the provider could not read are listed too, each with the error that the
+    provider gave: the graph may lack their dependencies. *)
 
 open Perpend_manifest
 open Perpend_engine
 
 val report : hide:Manifest.Id.t list -> Graph.t -> (string, string) result
-(** [report ~hide graph] is the report for [graph].  It has four parts, with a
+(** [report ~hide graph] is the report for [graph].  It has these parts, with a
     blank line between them:
 
     - The modules: a line per module with its id, in the order of the manifest.
@@ -20,6 +22,13 @@ val report : hide:Manifest.Id.t list -> Graph.t -> (string, string) result
       too.
     - The sections [unattributed] and [ambiguous], as {!Files.report} prints
       them, with a blank line between the two.
+    - The section [unread], in the same layout as the two sections above.  It
+      lists the files that the provider could not read: each line has the path,
+      a colon and the error of its file record ({!Perpend_facts.Facts.File}), as
+      in ["  src/a.py: syntax error at line 3"].  A line break in an error would
+      break the layout of the report, so every sequence of spaces and ASCII
+      control characters in the error is printed as one space, and such a
+      sequence at the start or at the end of the error is not printed.
     - Two lines with numbers: the packages that no module lists, as in
       ["unlisted packages: 7"], and the imports that the provider could not
       follow, as in ["unresolved imports: 2"].

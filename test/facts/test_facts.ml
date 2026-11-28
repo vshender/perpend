@@ -26,6 +26,7 @@ let example =
     header;
     {|{"type":"file","path":"src/a.py","language":"python"}|};
     {|{"type":"file","path":"src/b.py"}|};
+    {|{"type":"file","path":"src/c.py","language":"python","error":"syntax error at line 1"}|};
     {|{"type":"fact","subject":"src/a.py","object":{"kind":"file","id":"src/b.py"},"precision":"syntactic","names":["foo","bar"],"flags":["lazy","guarded"],"evidence":{"line":3,"text":"from b import foo, bar"}}|};
     {|{"type":"fact","subject":"src/a.py","object":{"kind":"package","id":"requests"},"precision":"resolved","names":[],"flags":[],"evidence":{}}|};
     {|{"type":"unresolved","subject":"src/b.py","target":"importlib.import_module(...)","evidence":{"line":40}}|};
@@ -41,11 +42,14 @@ let interleaved =
     {|{"type":"file","path":"src/a.py","language":"python"}|};
     {|{"type":"fact","subject":"src/a.py","object":{"kind":"package","id":"requests"},"precision":"resolved","names":[],"flags":[],"evidence":{}}|};
     {|{"type":"file","path":"src/b.py"}|};
+    {|{"type":"file","path":"src/c.py","language":"python","error":"syntax error at line 1"}|};
   ]
 
 (** What [example] reads to. *)
 let example_value =
-  let a = path_of_string "src/a.py" and b = path_of_string "src/b.py" in {
+  let a = path_of_string "src/a.py"
+  and b = path_of_string "src/b.py"
+  and c = path_of_string "src/c.py" in {
     Facts.provider = {
       name = "python";
       version = "0.1";
@@ -60,8 +64,13 @@ let example_value =
       ];
     };
     files = [
-      { path = a; language = Some "python" };
-      { path = b; language = None };
+      { path = a; language = Some "python"; error = None };
+      { path = b; language = None; error = None };
+      {
+        path = c;
+        language = Some "python";
+        error = Some "syntax error at line 1";
+      };
     ];
     facts = [
       {
@@ -261,6 +270,9 @@ let of_string_error_tests =
     invalid_test "empty file language"
       [header; {|{"type":"file","path":"a","language":""}|}]
       ~line:2 ~contains:"empty language";
+    invalid_test "empty file error"
+      [header; {|{"type":"file","path":"a","error":""}|}]
+      ~line:2 ~contains:"empty error";
     invalid_test "duplicate file"
       [header; {|{"type":"file","path":"a"}|}; {|{"type":"file","path":"a"}|}]
       ~line:3 ~contains:"duplicate file record: a";
@@ -482,8 +494,9 @@ module Gen = struct
   let files =
     let file =
       let+ path = path
-      and+ language = option non_empty in
-      { File.path; language }
+      and+ language = option non_empty
+      and+ error = option non_empty in
+      { File.path; language; error }
     in
     let key (f : File.t) = Path.to_string f.path in
     map (distinct key) (list_small file)

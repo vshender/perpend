@@ -180,6 +180,13 @@ module File : sig
     language : string option;
     (** The file's language, if the provider knows it.  Non-empty when
         present. *)
+    error : string option;
+    (** Present when the provider could not read or parse the whole file: the
+        reason, for example ["syntax error at line 3"].  Non-empty when present.
+
+        The provider reports such a file instead of dropping it.  Then Perpend
+        knows that some or all imports of this file may be missing from the
+        facts, and it can say so instead of passing a rule by mistake. *)
   }
 end
 

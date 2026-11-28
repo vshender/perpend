@@ -69,6 +69,11 @@ let ambiguous l =
        (Path.to_string path, List.map candidate candidates))
     l
 
+(** [unread l] is the list of unread files [l] as strings: each path with its
+    error. *)
+let unread l =
+  List.map (fun (path, error) -> (Path.to_string path, error)) l
+
 (** [Facts.Fact.t] for Alcotest, printed with every field that the fixtures
     set. *)
 let fact_testable =
@@ -128,6 +133,12 @@ let edges_tests =
         file_fact 1 "src/api/a.py" "src/core/b.py";
       ]
       [("api", "core", [1; 1])];
+    edges_test "a fact of a file that the provider could not read is an edge"
+      [
+        unread_file "src/api/a.py" "syntax error at line 9";
+        file_fact 1 "src/api/a.py" "src/core/b.py";
+      ]
+      [("api", "core", [1])];
     edges_test "occurrences keep the order of the facts"
       [
         file_fact 2 "src/api/a.py" "src/core/b.py";
@@ -264,6 +275,9 @@ let unattributed_tests =
     unattributed_test "a file record"
       [file "setup.py"]
       ["setup.py"];
+    unattributed_test "a file record with an error"
+      [unread_file "setup.py" "syntax error at line 1"]
+      ["setup.py"];
     unattributed_test "a subject"
       [file_fact 1 "setup.py" "src/core/a.py"]
       ["setup.py"];
@@ -361,6 +375,34 @@ let ambiguous_tests =
       [];
   ]
 
+(** Test cases for the unread files of coverage: each names the records and the
+    expected files with their errors. *)
+let unread_tests =
+  let open Alcotest in
+  let unread_test name lines expected =
+    test_case
+      name
+      `Quick
+      (fun () ->
+         check (list (pair string string))
+           "unread"
+           expected (unread (graph lines).coverage.unread))
+  in [
+    unread_test "a file record with an error"
+      [unread_file "src/core/a.py" "syntax error at line 1"]
+      [("src/core/a.py", "syntax error at line 1")];
+    unread_test "the order of the file records"
+      [
+        unread_file "src/core/z.py" "not UTF-8";
+        file "src/core/b.py";
+        unread_file "src/api/a.py" "syntax error at line 1";
+      ]
+      [
+        ("src/core/z.py", "not UTF-8");
+        ("src/api/a.py", "syntax error at line 1");
+      ];
+  ]
+
 (** Test cases for the packages of coverage. *)
 let packages_tests =
   let open Alcotest in
@@ -422,6 +464,7 @@ let () =
     ("nodes", nodes_tests);
     ("coverage unattributed", unattributed_tests);
     ("coverage ambiguous", ambiguous_tests);
+    ("coverage unread", unread_tests);
     ("coverage packages", packages_tests);
     ("coverage unresolved", unresolved_tests);
   ]

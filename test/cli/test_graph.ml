@@ -42,9 +42,10 @@ let manifest =
 
 (** The facts for most cases.  The edges appear in another order than the
     modules have in the manifest, and one edge has two facts.  Coverage has an
-    unattributed file, an ambiguous file, two unlisted packages and an
-    unresolved import. *)
+    unattributed file, an ambiguous file, an unread file, two unlisted packages
+    and an unresolved import. *)
 let example = [
+  unread_file "src/core/d.py" "syntax error at line 1";
   file_fact 1 "src/ui/a.py" "src/core/b.py";
   file_fact 2 "src/api/a.py" "src/ui/a.py";
   package_fact 3 "src/api/a.py" "sqlalchemy";
@@ -101,6 +102,8 @@ let report_tests =
         "";
         "ambiguous (0 files)";
         "";
+        "unread (0 files)";
+        "";
         "unlisted packages: 0";
         "unresolved imports: 0";
         "";
@@ -132,6 +135,9 @@ let report_tests =
         "ambiguous (1 file)";
         "  src/ui/tests/a.css: **/tests/** (tests), **/*.css (styles)";
         "";
+        "unread (1 file)";
+        "  src/core/d.py: syntax error at line 1";
+        "";
         "unlisted packages: 2";
         "unresolved imports: 1";
         "";
@@ -160,6 +166,9 @@ let report_tests =
         "ambiguous (1 file)";
         "  src/ui/tests/a.css: **/tests/** (tests), **/*.css (styles)";
         "";
+        "unread (1 file)";
+        "  src/core/d.py: syntax error at line 1";
+        "";
         "unlisted packages: 2";
         "unresolved imports: 1";
         "";
@@ -187,6 +196,9 @@ let report_tests =
         "ambiguous (1 file)";
         "  src/ui/tests/a.css: **/tests/** (tests), **/*.css (styles)";
         "";
+        "unread (1 file)";
+        "  src/core/d.py: syntax error at line 1";
+        "";
         "unlisted packages: 2";
         "unresolved imports: 1";
         "";
@@ -208,6 +220,9 @@ let report_tests =
         "";
         "ambiguous (1 file)";
         "  src/ui/tests/a.css: **/tests/** (tests), **/*.css (styles)";
+        "";
+        "unread (1 file)";
+        "  src/core/d.py: syntax error at line 1";
         "";
         "unlisted packages: 2";
         "unresolved imports: 1";
@@ -236,6 +251,9 @@ let report_tests =
         "ambiguous (1 file)";
         "  src/ui/tests/a.css: **/tests/** (tests), **/*.css (styles)";
         "";
+        "unread (1 file)";
+        "  src/core/d.py: syntax error at line 1";
+        "";
         "unlisted packages: 2";
         "unresolved imports: 1";
         "";
@@ -251,11 +269,38 @@ let report_tests =
         "ambiguous (1 file)";
         "  src/ui/tests/a.css: **/tests/** (tests), **/*.css (styles)";
         "";
+        "unread (1 file)";
+        "  src/core/d.py: syntax error at line 1";
+        "";
         "unlisted packages: 2";
         "unresolved imports: 1";
         "";
         "0 modules (10 hidden), 0 edges, 0 facts";
       ];
+  ]
+
+(** Test cases for the errors in the section [unread] of [Graph.report]. *)
+let unread_tests =
+  let open Alcotest in
+  let unread_test name error printed =
+    test_case
+      name
+      `Quick
+      (fun () ->
+         check (result string string) "report"
+           (report [] [unread_file "src/core/d.py" printed])
+           (report [] [unread_file "src/core/d.py" error]))
+  in [
+    unread_test "an error of several lines is on one line"
+      {|invalid syntax\r\n\tdef broken(:\n  ^|}
+      "invalid syntax def broken(: ^";
+    unread_test "a control character is printed as a space"
+      {|bad\u001bbyte\u007fhere|}
+      "bad byte here";
+    unread_test
+      "spaces and control characters at the ends of an error are not printed"
+      {|\n  invalid syntax \n|}
+      "invalid syntax";
   ]
 
 (** Test cases for the ids that [Graph.report] refuses to hide. *)
@@ -290,5 +335,6 @@ let error_tests =
 let () =
   Alcotest.run ~compact:true "Graph" [
     ("report", report_tests);
+    ("unread", unread_tests);
     ("errors", error_tests);
   ]

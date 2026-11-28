@@ -22,20 +22,22 @@ module Coverage = struct
   type t = {
     unattributed : Path.t list;
     ambiguous : (Path.t * (Glob.t * Manifest.Id.t) list) list;
+    unread : (Path.t * string) list;
     unlisted_packages : string list;
     unresolved : Facts.Unresolved.t list;
   }
 end
 
-(** [coverage files packages unresolved] is the coverage over:
+(** [coverage files packages facts] is the coverage over:
 
     - [files], each with its verdict;
     - [packages], each with its module, if any;
-    - the [unresolved] records.
+    - [facts]: its file records give the unread files, and its unresolved
+      records are kept as they are.
 
     [files] and [packages] are in the order of first mention, and the coverage
     keeps it. *)
-let coverage files packages unresolved : Coverage.t =
+let coverage files packages (facts : Facts.t) : Coverage.t =
   {
     unattributed =
       files |> List.filter_map
@@ -49,13 +51,17 @@ let coverage files packages unresolved : Coverage.t =
            match (verdict : Attribution.verdict) with
            | Ambiguous candidates    -> Some (path, candidates)
            | Module _ | Unattributed -> None);
+    unread =
+      facts.files |> List.filter_map
+        (fun (file : Facts.File.t) ->
+           file.error |> Option.map (fun error -> (file.path, error)));
     unlisted_packages =
       packages |> List.filter_map
         (fun (name, id) ->
            match id with
            | None   -> Some name
            | Some _ -> None);
-    unresolved;
+    unresolved = facts.unresolved;
   }
 
 
@@ -226,5 +232,5 @@ let create (manifest : Manifest.t) (facts : Facts.t) =
       coverage
         (Path_table.to_list g.files)
         (String_table.to_list g.packages)
-        facts.unresolved;
+        facts;
   }

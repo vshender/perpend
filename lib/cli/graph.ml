@@ -30,6 +30,22 @@ let module_lines nodes edges id =
   Manifest.Id.to_string id ^ "\n"
   ^ String.concat "" (nodes |> List.filter_map edge_to |> List.map edge_line)
 
+(** [one_line s] is the text [s] without ASCII line breaks: every sequence of
+    spaces and ASCII control characters is one space, and such a sequence at the
+    start or at the end of [s] is dropped. *)
+let one_line s =
+  s
+  |> String.map (fun c -> if c < ' ' || c = '\x7f' then ' ' else c)
+  |> String.split_on_char ' '
+  |> List.filter (fun word -> word <> "")
+  |> String.concat " "
+
+(** [unread_file (path, error)] is the line of the unread file [path] in a
+    report: the path, a colon and [error], the error of its file record, as
+    [one_line] gives it. *)
+let unread_file (path, error) =
+  Printf.sprintf "%s: %s" (Path.to_string path) (one_line error)
+
 let report ~hide (graph : Graph.t) =
   (* [hidden id] is [true] iff some id of [hide] hides the module [id]. *)
   let hidden id =
@@ -65,6 +81,8 @@ let report ~hide (graph : Graph.t) =
       Report.section "ambiguous"
         (graph.coverage.ambiguous |> List.map
            (fun (path, candidates) -> Report.ambiguous_file path candidates))
+    and unread =
+      Report.section "unread" (List.map unread_file graph.coverage.unread)
     and numbers =
       Printf.sprintf "unlisted packages: %d\nunresolved imports: %d\n"
         (List.length graph.coverage.unlisted_packages)
@@ -86,7 +104,7 @@ let report ~hide (graph : Graph.t) =
         (Report.count facts "fact")
     in
     (* The first part is empty when every module is hidden. *)
-    [modules; unattributed; ambiguous; numbers; summary]
+    [modules; unattributed; ambiguous; unread; numbers; summary]
     |> List.filter (fun part -> part <> "")
     |> String.concat "\n"
     |> Result.ok

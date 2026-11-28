@@ -11,6 +11,12 @@ let header =
 let file path =
   Printf.sprintf {|{"type":"file","path":"%s"}|} path
 
+(** [unread_file path error] is a file record for [path], a file that the
+    provider could not read because of [error].  [error] is the inside of a
+    JSON string, so it may have JSON escapes such as [\n]. *)
+let unread_file path error =
+  Printf.sprintf {|{"type":"file","path":"%s","error":"%s"}|} path error
+
 (** [file_fact line subject object_] is a fact on [line] of the file [subject]
     about the file [object_]. *)
 let file_fact line subject object_ =

@@ -201,6 +201,7 @@ module File = struct
   type t = {
     path : Path.t;
     language : string option [@yojson.option];
+    error : string option [@yojson.option];
   } [@@deriving yojson]
 
   (** [t_of_yojson json] is the derived reader plus the checks the types cannot
@@ -208,6 +209,7 @@ module File = struct
   let t_of_yojson json =
     let t = t_of_yojson json in
     Option.iter (non_empty json "language") t.language;
+    Option.iter (non_empty json "error") t.error;
     t
 end
 

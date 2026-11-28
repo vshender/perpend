@@ -24,7 +24,8 @@
     A user who reads the graph must know that the picture is incomplete before
     trusting it.  Coverage collects such files and packages from every record
     that the provider reported.  It also keeps the unresolved records of the
-    provider. *)
+    provider, and the files that the provider could not read: the facts may
+    lack their imports. *)
 
 open Perpend_core
 open Perpend_facts
@@ -78,12 +79,13 @@ module Coverage : sig
       - in [unattributed], the files that belong to no module;
       - in [ambiguous], the files that several modules claim, when no single
         module wins;
+      - in [unread], the files that the provider could not read;
       - in [unlisted_packages], the packages that no module lists;
       - in [unresolved], the imports that the provider could not follow.
 
       A file that the graph puts in a module is in neither [unattributed] nor
-      [ambiguous].  Neither list has a file twice, and both are in the order
-      of first mention:
+      [ambiguous].  Neither of these two lists has a file twice, and both are in
+      the order of first mention:
 
       + the file records;
       + the facts, with the subject of a fact before its object;
@@ -97,6 +99,15 @@ module Coverage : sig
     ambiguous : (Path.t * (Glob.t * Manifest.Id.t) list) list;
     (** The files that patterns of several modules match, when no single module
         wins, with their candidates as {!Attribution.of_path} gives them. *)
+    unread : (Path.t * string) list;
+    (** The files that the provider could not read, each with the error of its
+        file record ({!Perpend_facts.Facts.File}), in the order of the file
+        records.  Some or all imports of such a file may be missing from the
+        facts, so the edges may lack occurrences.
+
+        Such a file is handled like any other file: it has a module, or it is
+        in [unattributed] or in [ambiguous], and a fact that names it is
+        handled like any other fact. *)
     unlisted_packages : string list;
     (** The packages that the facts name and that no module lists, each once,
         in the order of the facts. *)

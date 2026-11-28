@@ -22,6 +22,8 @@ defines, so a record that breaks the protocol is an error here.
   
   ambiguous (0 files)
   
+  unread (0 files)
+  
   unlisted packages: 6
   unresolved imports: 3
   

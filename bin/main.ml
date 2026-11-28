@@ -217,14 +217,18 @@ let graph_cmd =
        under it a line for every module that it depends on, with the number \
        of facts.";
     `P
-      "Then it lists the files that belong to no module or to several, and \
-       gives the number of packages that no module lists and the number of \
-       imports that the provider could not follow.  The facts about such \
-       files and packages are missing from the graph.  The last line gives \
-       the number of modules, of dependencies and of facts.";
+      "Then it lists the files that belong to no module or to several: the \
+       facts about such files are missing from the graph.  Then it lists the \
+       files that the provider could not read, each with the error that the \
+       provider gave: the graph may lack the dependencies of such files.";
     `P
-      "Files, packages and imports of this kind are not an error: the exit \
-       code is still 0.";
+      "Then it gives the number of packages that no module lists and the \
+       number of imports that the provider could not follow.  The facts \
+       about such packages are missing from the graph too.  The last line \
+       gives the number of modules, of dependencies and of facts.";
+    `P
+      "None of these files, packages and imports makes the command fail: the \
+       exit code is still 0.";
   ] in
   Cmd.v
     (Cmd.info "graph" ~doc ~exits ~man)

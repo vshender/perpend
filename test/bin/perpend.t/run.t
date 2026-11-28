@@ -49,11 +49,12 @@ One file at a time, with the default manifest or another one.
 
 The graph of the facts that a provider printed: a line per module in manifest
 order with the modules that it depends on, then the files without a single
-module, then the numbers of unlisted packages and unresolved imports, then the
-summary.
+module, then the files that the provider could not read, then the numbers of
+unlisted packages and unresolved imports, then the summary.
 
   $ cat > facts.jsonl <<EOF
   > {"type":"provider","protocol":"perpend.facts/1","name":"python","version":"0.1","languages":["python"],"capabilities":["file_imports","package_imports","unresolved"]}
+  > {"type":"file","path":"src/core/c.py","error":"syntax error at line 1"}
   > {"type":"fact","subject":"src/ui/b.py","object":{"kind":"file","id":"src/core/a.py"},"precision":"syntactic","names":[],"flags":[],"evidence":{"line":1}}
   > {"type":"fact","subject":"src/ui/b.py","object":{"kind":"file","id":"src/core/a.py"},"precision":"syntactic","names":[],"flags":[],"evidence":{"line":2}}
   > {"type":"fact","subject":"src/core/a.py","object":{"kind":"package","id":"sqlalchemy"},"precision":"syntactic","names":[],"flags":[],"evidence":{"line":3}}
@@ -77,6 +78,9 @@ summary.
   ambiguous (1 file)
     src/ui/tests/a.css: **/*.css (styles), **/tests/** (tests)
   
+  unread (1 file)
+    src/core/c.py: syntax error at line 1
+  
   unlisted packages: 1
   unresolved imports: 1
   
@@ -96,6 +100,9 @@ to it.
   ambiguous (1 file)
     src/ui/tests/a.css: **/*.css (styles), **/tests/** (tests)
   
+  unread (1 file)
+    src/core/c.py: syntax error at line 1
+  
   unlisted packages: 1
   unresolved imports: 1
   
@@ -110,6 +117,9 @@ Another manifest gives another graph of the same facts.
     setup.py
   
   ambiguous (0 files)
+  
+  unread (1 file)
+    src/core/c.py: syntax error at line 1
   
   unlisted packages: 2
   unresolved imports: 1
