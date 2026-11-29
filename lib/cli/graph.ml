@@ -80,7 +80,8 @@ let report ~hide (graph : Graph.t) =
     and ambiguous =
       Report.section "ambiguous"
         (graph.coverage.ambiguous |> List.map
-           (fun (path, candidates) -> Report.ambiguous_file path candidates))
+           (fun (path, candidates) ->
+              Report.ambiguous_line (Path.to_string path) candidates))
     and unread =
       Report.section "unread" (List.map unread_file graph.coverage.unread)
     and numbers =

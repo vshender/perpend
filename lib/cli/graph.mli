@@ -21,7 +21,7 @@ val report : hide:Manifest.Id.t list -> Graph.t -> (string, string) result
       ["  -> lib/core (6 facts)"].  These lines are in the order of the manifest
       too.
     - The sections [unattributed] and [ambiguous], as {!Files.report} prints
-      them, with a blank line between the two.
+      them with [~expand:true], with a blank line between the two.
     - The section [unread], in the same layout as the two sections above.  It
       lists the files that the provider could not read: each line has the path,
       a colon and the error of its file record ({!Perpend_facts.Facts.File}), as

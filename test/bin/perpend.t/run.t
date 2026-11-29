@@ -9,7 +9,8 @@ configuration of the machine: a global exclude file could hide fixture files.
 
 A section per module in manifest order with its files in git order, then the
 unattributed files, then the ambiguous ones with their candidates, then the
-summary.
+summary.  A directory can be folded into one line: notes/ is folded, because
+its two files are both unattributed.
 
   $ perpend files
   core (1 file)
@@ -22,14 +23,39 @@ summary.
   
   tests (0 files)
   
-  unattributed (2 files)
+  unattributed (4 files)
     README.md
+    notes/ (2 files)
     perpend.yaml
   
   ambiguous (1 file)
     src/ui/tests/a.css: **/*.css (styles), **/tests/** (tests)
   
-  5 files, 2 unattributed, 1 ambiguous
+  7 files, 4 unattributed, 1 ambiguous
+
+With --expand, every file is a line.
+
+  $ perpend files --expand
+  core (1 file)
+    src/core/a.py
+  
+  ui (0 files)
+  
+  styles (1 file)
+    src/ui/a.css
+  
+  tests (0 files)
+  
+  unattributed (4 files)
+    README.md
+    notes/a.md
+    notes/b.md
+    perpend.yaml
+  
+  ambiguous (1 file)
+    src/ui/tests/a.css: **/*.css (styles), **/tests/** (tests)
+  
+  7 files, 4 unattributed, 1 ambiguous
 
 One file at a time, with the default manifest or another one.
 

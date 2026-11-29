@@ -79,12 +79,14 @@ let finish = function
     prerr_endline ("perpend: " ^ message);
     1
 
-(** [files manifest_file] runs [perpend files]. *)
-let files manifest_file =
+(** [files manifest_file expand] runs [perpend files].  [expand] is the
+    [--expand] flag: when it is [true], every file is a line of the report, and
+    no directory is folded (see [Files.report]). *)
+let files manifest_file expand =
   finish begin
     let* manifest = read_manifest manifest_file in
     let+ paths = git_files () in
-    print_string (Files.report manifest paths)
+    print_string (Files.report ~expand manifest paths)
   end
 
 (** [path_of_argument s] is the path that a person typed as [s].  Each leading
@@ -167,7 +169,40 @@ let files_cmd =
       "on an error in the manifest, or when git fails or lists a path that \
        is not valid."
   in
-  Cmd.v (Cmd.info "files" ~doc ~exits) Term.(const files $ manifest_arg)
+  let expand_arg =
+    let doc = "List every file: fold no directory." in
+    Arg.(value & flag & info ["expand"] ~doc)
+  in
+  let man = [
+    `S Manpage.s_description;
+    `P
+      "Prints a section for every module of the manifest that stands for \
+       files, in the order of the manifest: the id of the module, the number \
+       of its files, and its files.  A directory of files can be folded into \
+       one line, as described below.";
+    `P
+      "Then it prints the section $(b,unattributed), with the files that no \
+       pattern matches, and the section $(b,ambiguous), with the files that \
+       patterns of several modules match and that no single module wins.  \
+       An ambiguous file has its candidates after a colon: the competing \
+       patterns, each with its module.  The last line gives the number of \
+       files, of unattributed files and of ambiguous files.";
+    `P
+      "By default, a directory is folded when it has two files or more \
+       under it, at any depth, and all of them have the same verdict: they \
+       all belong to one module, or they are all unattributed, or they are \
+       all ambiguous with the same candidates.  A folded directory is one \
+       line in place of the lines of its files, and it gives their number, \
+       as in $(b,vendor/ \\(312 files\\)).  A directory inside a folded \
+       directory has no line of its own.  With $(b,--expand), no directory \
+       is folded: every file is a line.";
+    `P
+      "Unattributed and ambiguous files do not make the command fail: the \
+       exit code is still 0.";
+  ] in
+  Cmd.v
+    (Cmd.info "files" ~doc ~exits ~man)
+    Term.(const files $ manifest_arg $ expand_arg)
 
 (** [perpend which]. *)
 let which_cmd =

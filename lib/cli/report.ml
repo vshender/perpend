@@ -1,16 +1,15 @@
 (** The pieces of text that the reports share.  See [report.mli]. *)
 
-open Perpend_core
-
 let count n word =
   if n = 1 then
     Printf.sprintf "%d %s" n word
   else
     Printf.sprintf "%d %ss" n word
 
-let section name files =
-  Printf.sprintf "%s (%s)\n" name (count (List.length files) "file")
-  ^ String.concat "" (List.map (Printf.sprintf "  %s\n") files)
+let section ?files name lines =
+  let files = Option.value files ~default:(List.length lines) in
+  Printf.sprintf "%s (%s)\n" name (count files "file")
+  ^ String.concat "" (List.map (Printf.sprintf "  %s\n") lines)
 
-let ambiguous_file path candidates =
-  Path.to_string path ^ ": " ^ Candidates.to_string candidates
+let ambiguous_line subject candidates =
+  subject ^ ": " ^ Candidates.to_string candidates
