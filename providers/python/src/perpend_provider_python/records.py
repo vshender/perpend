@@ -98,8 +98,8 @@ class Header:
 
 @dataclass(frozen=True)
 class File:
-    """A file that the provider covers: it read the file and reported its
-    imports.
+    """A file that the provider covers.  The provider scanned the file and
+    reported its imports, or the field `error` says why it could not.
 
     The record is printed also for a file without imports, so that such a file
     is in the output too, as the capability `file_inventory` promises.
@@ -113,6 +113,15 @@ class File:
 
     language: str
     """The language of the file."""
+
+    error: str | None = None
+    """Why the provider could not scan the file, such as
+    `syntax error at line 3: invalid syntax`; `None` when it could.
+
+    A file with an error has no facts and no unresolved records: its imports are
+    missing from the output.  The record says so, and Perpend can then show that
+    the facts are not complete.
+    """
 
 
 @dataclass(frozen=True)
@@ -252,6 +261,13 @@ def call_target(call: str) -> str:
 
 
 def to_json(record: Record) -> str:
-    """Return `record` as one line of JSON."""
+    """Return `record` as one line of JSON.
 
-    return json.dumps(asdict(record), separators=(",", ":"))
+    A field of `record` whose value is `None` is left out: the protocol has no
+    null values, so a field without a value is absent.
+    """
+
+    fields = {
+        name: value for name, value in asdict(record).items() if value is not None
+    }
+    return json.dumps(fields, separators=(",", ":"))

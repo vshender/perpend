@@ -13,7 +13,7 @@ import warnings
 from dataclasses import dataclass, field
 from typing import final, override
 
-from perpend_provider_python.errors import ProviderError
+from perpend_provider_python.errors import FileError
 from perpend_provider_python.records import Flag
 
 LINE_BREAK = re.compile(r"\r\n|\r|\n")
@@ -21,6 +21,11 @@ LINE_BREAK = re.compile(r"\r\n|\r|\n")
 
 `str.splitlines` breaks on more characters, so its line numbers would differ
 from the line numbers of the parser.
+"""
+
+NESTED_TOO_DEEPLY = "the code is nested too deeply"
+"""The reason of the error for a file whose code is nested too deeply to parse
+or to walk.
 """
 
 
@@ -459,15 +464,15 @@ def scan_file(root: str, path: str, module: str) -> tuple[Scan, list[str]]:
         file declares, UTF-8 by default.
 
     Raises:
-        ProviderError: The file cannot be read, does not parse, or has code
-            that is nested too deeply to parse or to walk.
+        FileError: The file cannot be read, does not parse, or has code that is
+            nested too deeply to parse or to walk.
     """
 
     try:
         with open(os.path.join(root, path), "rb") as handle:
             source = handle.read()
     except OSError as error:
-        raise ProviderError(f"{path}: {error.strerror}") from None
+        raise FileError(error.strerror) from None
 
     try:
         # The parser warns about the code that it reads, for example about an
@@ -477,23 +482,23 @@ def scan_file(root: str, path: str, module: str) -> tuple[Scan, list[str]]:
             warnings.simplefilter("ignore", SyntaxWarning)
             tree = ast.parse(source, filename=path)
     except SyntaxError as error:
-        raise syntax_error(path, error.lineno, error.text) from None
+        raise syntax_error(error.lineno, error.msg) from None
     except RecursionError:
-        raise ProviderError(f"{path}: the code is nested too deeply") from None
+        raise FileError(NESTED_TOO_DEEPLY) from None
     except MemoryError as error:
         # The parser raises `MemoryError` with this message when its own stack
         # for nested code is full.  Any other `MemoryError` means that the
         # process ran out of memory, which is not about the file.
         if not str(error).startswith("Parser stack overflowed"):
             raise
-        raise ProviderError(f"{path}: the code is nested too deeply") from None
+        raise FileError(NESTED_TOO_DEEPLY) from None
 
     is_package = os.path.basename(path) == "__init__.py"
     scanner = Scanner(module if is_package else module.rpartition(".")[0])
     try:
         scanner.visit(tree)
     except RecursionError:
-        raise ProviderError(f"{path}: the code is nested too deeply") from None
+        raise FileError(NESTED_TOO_DEEPLY) from None
 
     encoding, _ = tokenize.detect_encoding(io.BytesIO(source).readline)
     text = source.decode(encoding, errors="replace")
@@ -501,17 +506,21 @@ def scan_file(root: str, path: str, module: str) -> tuple[Scan, list[str]]:
     return scanner.scan, LINE_BREAK.split(text)
 
 
-def syntax_error(path: str, line: int | None, text: str | None) -> ProviderError:
-    """Return the error for a syntax error in `path`.
+def syntax_error(line: int | None, message: str) -> FileError:
+    """Return the error for a syntax error in a file.
+
+    The reason is `syntax error`, then the line when the parser gives one, then
+    the message of the parser, as in `syntax error at line 3: invalid syntax`.
+    The parser gives no line for some errors, such as a NUL byte in the file.
 
     Args:
-        path: The file, relative to the root.
-        line: The line of the error, when known.
-        text: The text of that line, when known.
+        line: The line of the error, from 1.  `None` or 0 when the parser gives
+            no line.
+        message: The message of the parser.
     """
 
-    message = f"{path}, line {line or '?'}: syntax error"
-    if text and text.strip():
-        message += f": {text.strip()}"
+    reason = "syntax error"
+    if line:
+        reason += f" at line {line}"
 
-    return ProviderError(message)
+    return FileError(f"{reason}: {message}")

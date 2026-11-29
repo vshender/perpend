@@ -3,7 +3,7 @@
 import os
 from typing import final
 
-from perpend_provider_python.errors import ProviderError
+from perpend_provider_python.errors import FileError, ProviderError
 from perpend_provider_python.records import (
     Evidence,
     Fact,
@@ -59,6 +59,10 @@ class Provider:
     names start with a dot, and it does not follow symbolic links to
     directories inside them.  It scans each file and looks up the imported
     modules with a `Resolver`.
+
+    A file that the provider cannot scan does not stop it.  Such a file gives no
+    facts and no unresolved records, and its file record says why (see
+    `File.error`).
     """
 
     files: dict[str, str]
@@ -67,6 +71,11 @@ class Provider:
 
     facts: list[Fact]
     """The facts, in the order of the output."""
+
+    errors: dict[str, str]
+    """The covered files that the provider could not scan, relative to the root,
+    with the reasons.
+    """
 
     def __init__(self, root: str, search: list[str], packages: list[str]) -> None:
         """Create a provider.
@@ -84,12 +93,14 @@ class Provider:
         self._unresolved: list[Unresolved] = []
         self.files = {}
         self.facts = []
+        self.errors = {}
 
     def run(self) -> None:
         """Find the files, the facts and the unresolved records.
 
         Raises:
-            ProviderError: The packages cannot be scanned; the message says why.
+            ProviderError: The files of the packages cannot be found; the
+                message says why.
         """
 
         for package in self.packages:
@@ -205,9 +216,16 @@ class Provider:
 
         The facts of the file come in the order of its lines, and so do its
         unresolved records.  The records of one line are ordered by `_sort_key`.
+
+        A file that cannot be scanned adds no facts and no unresolved records:
+        the provider keeps the reason in `errors`.
         """
 
-        scan, lines = scan_file(self.root, path, self.files[path])
+        try:
+            scan, lines = scan_file(self.root, path, self.files[path])
+        except FileError as error:
+            self.errors[path] = str(error)
+            return
 
         def where(line: int) -> Evidence:
             """Return the evidence for `line` of the file."""
@@ -386,5 +404,7 @@ class Provider:
         repository always gives the same output.
         """
 
-        files = [File(path, "python") for path in sorted(self.files)]
+        files = [
+            File(path, "python", self.errors.get(path)) for path in sorted(self.files)
+        ]
         return [Header(), *files, *self.facts, *self._unresolved]

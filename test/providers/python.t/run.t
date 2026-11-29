@@ -22,7 +22,8 @@ defines, so a record that breaks the protocol is an error here.
   
   ambiguous (0 files)
   
-  unread (0 files)
+  unread (1 file)
+    src/broken/bad.py: syntax error at line 1: invalid syntax
   
   unlisted packages: 6
   unresolved imports: 3

@@ -8,6 +8,8 @@
 {"type":"file","path":"src/app/web/__init__.py","language":"python"}
 {"type":"file","path":"src/app/web/render.py","language":"python"}
 {"type":"file","path":"src/app/web/views.py","language":"python"}
+{"type":"file","path":"src/broken/__init__.py","language":"python"}
+{"type":"file","path":"src/broken/bad.py","language":"python","error":"syntax error at line 1: invalid syntax"}
 {"type":"fact","subject":"src/app/core/models.py","object":{"kind":"package","id":"json"},"precision":"syntactic","names":[],"flags":[],"evidence":{"line":1,"text":"import json"}}
 {"type":"fact","subject":"src/app/core/models.py","object":{"kind":"package","id":"dataclasses"},"precision":"syntactic","names":["dataclass"],"flags":[],"evidence":{"line":2,"text":"from dataclasses import dataclass"}}
 {"type":"fact","subject":"src/app/core/storage.py","object":{"kind":"file","id":"src/app/core/models.py"},"precision":"syntactic","names":[],"flags":[],"evidence":{"line":1,"text":"from . import models"}}

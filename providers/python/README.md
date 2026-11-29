@@ -2,7 +2,7 @@
 
 `perpend-provider-python` finds the imports of Python packages and prints them
 as Perpend facts, protocol `perpend.facts/1`, on stdout.  It reads the code and
-never runs it: a pass over the syntax tree of every file gives the imports with
+never runs it: a pass over the syntax tree of a file gives its imports with
 their names, their flags and their lines.
 
 The facts are the input of Perpend, a change-control layer for software
@@ -15,7 +15,8 @@ The Perpend repository defines the protocol in `lib/facts/facts.mli`.  The
 output has one JSON object per line:
 
 - a header;
-- a record per covered file (see Use);
+- a record per covered file (see Use), with an error when the provider could not
+  scan the file (see Errors);
 - a fact per dependency;
 - unresolved records: imports that the provider cannot follow to a file or to an
   external package, such as `import app.missing` when `app` is a package of the
@@ -37,7 +38,7 @@ or `pipx install ./providers/python`.
 
 The provider needs Python 3.14 or newer.  It parses the code with the grammar of
 the Python that runs it, so a file that this grammar does not accept, such as
-Python 2 code, stops the provider (see Errors).
+Python 2 code, is reported as a file that does not parse (see Errors).
 
 ## Use
 
@@ -189,14 +190,32 @@ The provider stops with exit code 1 and a message on stderr when:
   `--path . --path app/vendor --package app --package lib`, the file
   `app/vendor/lib/__init__.py` is both the module `app.vendor.lib` and the
   module `lib`;
-- a file or a directory of a named package cannot be read;
-- a file name is not valid UTF-8;
-- a file does not parse, or its code is nested too deeply.
+- a directory of a named package cannot be read, so that its files are not
+  known;
+- a file name is not valid UTF-8.
 
 A wrong command line, such as one without `--package`, stops it with exit code
 2 and a usage message on stderr.
 
-On success, one line with the numbers of files and facts goes to stderr.
+The provider does not stop on a file that it cannot scan, and the exit code is
+still 0.  A repository can hold a file that is broken on purpose, such as the
+data of a test, and one such file must not hide the imports of every other
+file.  A file cannot be scanned when:
+
+- it cannot be read;
+- it does not parse;
+- its code is nested too deeply.
+
+Such a file gives no facts and no unresolved records, so all its imports are
+missing from the output.  Its file record gets the field `error` with the
+reason, such as `syntax error at line 3: invalid syntax`, where `invalid syntax`
+is the message of the Python parser.  When the parser gives no line number, the
+reason has none: `syntax error: source code string cannot contain null bytes`.
+The report of `perpend graph` lists these files in its section `unread`.
+
+On success, one line with the numbers of files and facts goes to stderr, as in
+`87 files, 725 facts`.  When there are files that the provider could not scan,
+the line gives their number too: `87 files (2 with an error), 722 facts`.
 
 ## Develop
 

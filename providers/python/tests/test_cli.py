@@ -8,15 +8,31 @@ from tests.factories import FIXTURE, run_provider, write_files
 def test_facts_of_the_fixture_match_the_golden_file() -> None:
     """The provider prints the golden facts of the fixture project."""
 
-    # GIVEN the fixture project and its golden facts
+    # GIVEN the fixture project and its golden facts; the package broken of
+    # the project has a file that does not parse
     golden = (FIXTURE / "facts.jsonl").read_text()
 
-    # WHEN the provider runs on the package app
-    result = run_provider("--path", "src", "--package", "app")
+    # WHEN the provider runs on the packages app and broken
+    result = run_provider("--path", "src", "--package", "app", "--package", "broken")
 
     # THEN it prints the golden facts, a summary on stderr, and exits with 0
     assert result.returncode == 0, result.stderr
     assert result.stdout == golden
+    assert result.stderr == "11 files (1 with an error), 19 facts\n"
+
+
+def test_summary_has_no_number_of_errors_when_every_file_is_scanned() -> None:
+    """When the provider scans every file, the summary gives the numbers of
+    files and facts only.
+    """
+
+    # GIVEN the package app of the fixture project, where every file parses
+
+    # WHEN the provider runs on it
+    result = run_provider("--path", "src", "--package", "app")
+
+    # THEN the summary on stderr has no number of files with an error
+    assert result.returncode == 0, result.stderr
     assert result.stderr == "9 files, 19 facts\n"
 
 
@@ -128,22 +144,64 @@ def test_namespace_package_is_made_of_its_directories(tmp_path: Path) -> None:
     ]
 
 
-def test_syntax_error_stops_the_provider() -> None:
-    """A file that does not parse stops the provider with an error."""
+def test_file_that_does_not_parse_has_an_error_and_no_facts(tmp_path: Path) -> None:
+    """A file that does not parse gets an error in its file record, and the
+    other files still give their facts.
+    """
 
-    # GIVEN a package with a file that does not parse
-
-    # WHEN the provider runs on it
-    result = run_provider("--path", "src", "--package", "broken")
-
-    # THEN it prints nothing on stdout, names the file and the line on stderr,
-    # and exits with 1
-    assert result.returncode == 1
-    assert result.stdout == ""
-    assert result.stderr == (
-        "perpend-provider-python: src/broken/bad.py, line 1: syntax error: "
-        "def broken(:\n"
+    # GIVEN a package with a file that has an import and then a line that does
+    # not parse, and a file that parses and is scanned after it
+    write_files(
+        tmp_path,
+        {
+            "app/__init__.py": "import sys\ndef broken(:\n",
+            "app/good.py": "import os\n",
+        },
     )
+
+    # WHEN the provider runs on the package
+    result = run_provider("--package", "app", cwd=tmp_path)
+
+    # THEN it exits with 0, the file record of the broken file has the line and
+    # the message of the parser, and only the other file gives a fact
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[1:] == [
+        '{"type":"file","path":"app/__init__.py","language":"python",'
+        '"error":"syntax error at line 2: invalid syntax"}',
+        '{"type":"file","path":"app/good.py","language":"python"}',
+        '{"type":"fact","subject":"app/good.py",'
+        '"object":{"kind":"package","id":"os"},"precision":"syntactic",'
+        '"names":[],"flags":[],"evidence":{"line":1,"text":"import os"}}',
+    ]
+
+
+def test_syntax_error_without_a_line_has_no_line_in_the_error(tmp_path: Path) -> None:
+    """A syntax error for which the parser gives no line has no line in the
+    error.
+    """
+
+    # GIVEN a package with a file that has a NUL byte and a file that declares
+    # an unknown encoding; the parser gives no line number for them: `None` for
+    # the first and 0 for the second
+    write_files(
+        tmp_path,
+        {
+            "app/__init__.py": "x = 1\n\0\n",
+            "app/encoding.py": "# -*- coding: nope -*-\n",
+        },
+    )
+
+    # WHEN the provider runs on the package
+    result = run_provider("--package", "app", cwd=tmp_path)
+
+    # THEN the error of each file record has the message of the parser only
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[1:] == [
+        '{"type":"file","path":"app/__init__.py","language":"python",'
+        '"error":"syntax error: source code string cannot contain null bytes"}',
+        '{"type":"file","path":"app/encoding.py","language":"python",'
+        '"error":"syntax error: unknown encoding: nope"}',
+    ]
 
 
 def test_file_under_two_module_names_is_an_error() -> None:
@@ -236,8 +294,8 @@ def test_name_that_is_not_a_top_level_package_is_an_error() -> None:
     )
 
 
-def test_file_that_cannot_be_read_is_an_error(tmp_path: Path) -> None:
-    """A file that cannot be read stops the provider with an error."""
+def test_file_that_cannot_be_read_has_an_error(tmp_path: Path) -> None:
+    """A file that cannot be read gets an error in its file record."""
 
     # GIVEN a package with a file that is a link to nothing
     write_files(tmp_path, {"app/__init__.py": ""})
@@ -246,29 +304,46 @@ def test_file_that_cannot_be_read_is_an_error(tmp_path: Path) -> None:
     # WHEN the provider runs on the package
     result = run_provider("--package", "app", cwd=tmp_path)
 
-    # THEN it exits with 1 and names the file
-    assert result.returncode == 1
-    assert result.stdout == ""
-    assert result.stderr == (
-        "perpend-provider-python: app/gone.py: No such file or directory\n"
+    # THEN it exits with 0, and the file record of the link has the reason
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[1:] == [
+        '{"type":"file","path":"app/__init__.py","language":"python"}',
+        '{"type":"file","path":"app/gone.py","language":"python",'
+        '"error":"No such file or directory"}',
+    ]
+
+
+def test_code_that_is_nested_too_deeply_has_an_error(tmp_path: Path) -> None:
+    """Code that is nested too deeply to parse or to walk gets an error in its
+    file record, not a crash.
+    """
+
+    # GIVEN a package with three files that fail in three places:
+    # - an expression of 200000 unary minus signs fills the stack of the parser;
+    # - a sum of 100000 terms is too deep for the parser to build its tree;
+    # - a sum of 5000 terms parses but is too deep to walk
+    write_files(
+        tmp_path,
+        {
+            "app/__init__.py": "x = " + "-" * 200000 + "1\n",
+            "app/tree.py": "x = " + "1+" * 100000 + "1\n",
+            "app/walk.py": "x = " + "1+" * 5000 + "1\n",
+        },
     )
-
-
-def test_code_too_deep_to_parse_is_an_error(tmp_path: Path) -> None:
-    """Code that is nested too deeply to parse is an error, not a crash."""
-
-    # GIVEN a package with an expression of 200000 unary minus signs
-    write_files(tmp_path, {"app/__init__.py": "x = " + "-" * 200000 + "1\n"})
 
     # WHEN the provider runs on the package
     result = run_provider("--package", "app", cwd=tmp_path)
 
-    # THEN it exits with 1 and names the file
-    assert result.returncode == 1
-    assert result.stdout == ""
-    assert result.stderr == (
-        "perpend-provider-python: app/__init__.py: the code is nested too deeply\n"
-    )
+    # THEN it exits with 0, and every file record has the reason
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[1:] == [
+        '{"type":"file","path":"app/__init__.py","language":"python",'
+        '"error":"the code is nested too deeply"}',
+        '{"type":"file","path":"app/tree.py","language":"python",'
+        '"error":"the code is nested too deeply"}',
+        '{"type":"file","path":"app/walk.py","language":"python",'
+        '"error":"the code is nested too deeply"}',
+    ]
 
 
 def test_directory_that_cannot_be_read_is_an_error(tmp_path: Path) -> None:

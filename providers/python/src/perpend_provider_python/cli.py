@@ -64,6 +64,8 @@ def main(argv: list[str] | None = None) -> int:
     """Run the provider and print the facts to stdout.
 
     On success, one line with the numbers of files and facts goes to stderr.
+    It also gives the number of files that the provider could not scan, when
+    there are such files.
 
     The modules are looked for in the `--path` directories only, not in
     `sys.path`, the search path of the Python that runs the provider.  When the
@@ -74,8 +76,9 @@ def main(argv: list[str] | None = None) -> int:
 
     Returns:
         The exit code: 0 on success, 1 on an error of the provider, which goes
-        to stderr.  A wrong command line ends the process with code 2, as
-        `argparse` does.
+        to stderr.  A file that the provider could not scan is not such an
+        error: the exit code is still 0.  A wrong command line ends the process
+        with code 2, as `argparse` does.
     """
 
     args = parse_args(argv)
@@ -91,5 +94,8 @@ def main(argv: list[str] | None = None) -> int:
     for record in provider.records():
         sys.stdout.write(to_json(record) + "\n")
 
-    print(f"{len(provider.files)} files, {len(provider.facts)} facts", file=sys.stderr)
+    files = f"{len(provider.files)} files"
+    if provider.errors:
+        files += f" ({len(provider.errors)} with an error)"
+    print(f"{files}, {len(provider.facts)} facts", file=sys.stderr)
     return 0
