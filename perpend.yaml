@@ -1,14 +1,71 @@
 version: 1
 modules:
-  lib/core:     {paths: ['lib/core/**']}
-  lib/facts:    {paths: ['lib/facts/**']}
-  lib/manifest: {paths: ['lib/manifest/**']}
-  lib/engine:   {paths: ['lib/engine/**']}
-  lib/cli:      {paths: ['lib/cli/**']}
-  bin:          {paths: ['bin/**']}
-  providers:    {paths: ['providers/**']}
-  test:         {paths: ['test/**']}
-  doc:          {paths: ['README.md', 'doc/**']}
-  infra/build:  {paths: ['**/dune', 'dune-project', 'perpend.opam', 'Makefile']}
-  infra/ci:     {paths: ['.github/**']}
-  infra/repo:   {paths: ['.gitignore', 'LICENSE', 'perpend.yaml']}
+  lib/core:
+    paths:
+      - lib/core/**
+  lib/facts:
+    paths:
+      - lib/facts/**
+  lib/manifest:
+    paths:
+      - lib/manifest/**
+  lib/engine:
+    paths:
+      - lib/engine/**
+  lib/cli:
+    paths:
+      - lib/cli/**
+  bin:
+    paths:
+      - bin/**
+
+  providers/python/cli:
+    paths:
+      - providers/python/src/perpend_provider_python/cli.py
+      - providers/python/src/perpend_provider_python/__main__.py
+  providers/python/provider:
+    paths:
+      - providers/python/src/perpend_provider_python/provider.py
+  providers/python/scanner:
+    paths:
+      - providers/python/src/perpend_provider_python/scanner.py
+  providers/python/resolver:
+    paths:
+      - providers/python/src/perpend_provider_python/resolver.py
+  providers/python/model:
+    paths:
+      - providers/python/src/perpend_provider_python/records.py
+      - providers/python/src/perpend_provider_python/errors.py
+  providers/python/tests:
+    paths:
+      - providers/python/tests/**
+  providers/python/project:
+    paths:
+      - providers/python/LICENSE
+      - providers/python/Makefile
+      - providers/python/README.md
+      - providers/python/pyproject.toml
+      - providers/python/uv.lock
+      - providers/python/src/perpend_provider_python/__init__.py
+
+  test:
+    paths:
+      - test/**
+  doc:
+    paths:
+      - README.md
+      - doc/**
+  infra/build:
+    paths:
+      - '**/dune'
+      - dune-project
+      - perpend.opam
+      - Makefile
+  infra/ci:
+    paths:
+      - .github/**
+  infra/repo:
+    paths:
+      - .gitignore
+      - LICENSE
+      - perpend.yaml
