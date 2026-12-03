@@ -23,7 +23,8 @@ module Coverage = struct
     unattributed : Path.t list;
     ambiguous : (Path.t * (Glob.t * Manifest.Id.t) list) list;
     unread : (Path.t * string) list;
-    unlisted_packages : string list;
+    unlisted_stdlib_packages : string list;
+    other_unlisted_packages : string list;
     unresolved : Facts.Unresolved.t list;
   }
 end
@@ -32,12 +33,27 @@ end
 
     - [files], each with its verdict;
     - [packages], each with its module, if any;
-    - [facts]: its file records give the unread files, and its unresolved
-      records are kept as they are.
+    - [facts]: the file records give the unread files, each package record says
+      whether a package is part of the standard library, and the unresolved
+      records go into the coverage unchanged.
 
     [files] and [packages] are in the order of first mention, and the coverage
     keeps it. *)
 let coverage files packages (facts : Facts.t) : Coverage.t =
+  let stdlib = Hashtbl.create 64 in
+  facts.packages |> List.iter
+    (fun (package : Facts.Package.t) ->
+       if package.stdlib then
+         Hashtbl.replace stdlib package.name ());
+  let unlisted_stdlib_packages, other_unlisted_packages =
+    packages
+    |> List.filter_map
+      (fun (name, id) ->
+         match id with
+         | None   -> Some name
+         | Some _ -> None)
+    |> List.partition (Hashtbl.mem stdlib)
+  in
   {
     unattributed =
       files |> List.filter_map
@@ -55,12 +71,8 @@ let coverage files packages (facts : Facts.t) : Coverage.t =
       facts.files |> List.filter_map
         (fun (file : Facts.File.t) ->
            file.error |> Option.map (fun error -> (file.path, error)));
-    unlisted_packages =
-      packages |> List.filter_map
-        (fun (name, id) ->
-           match id with
-           | None   -> Some name
-           | Some _ -> None);
+    unlisted_stdlib_packages;
+    other_unlisted_packages;
     unresolved = facts.unresolved;
   }
 

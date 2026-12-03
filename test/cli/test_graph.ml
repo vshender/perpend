@@ -42,10 +42,13 @@ let manifest =
 
 (** The facts for most cases.  The edges appear in another order than the
     modules have in the manifest, and one edge has two facts.  Coverage has an
-    unattributed file, an ambiguous file, an unread file, two unlisted packages
-    and an unresolved import. *)
+    unattributed file, an ambiguous file, an unread file, an unlisted package
+    of the standard library, two other unlisted packages and an unresolved
+    import. *)
 let example = [
   unread_file "src/core/d.py" "syntax error at line 1";
+  package "os" ~stdlib:true;
+  package "httpx" ~stdlib:false;
   file_fact 1 "src/ui/a.py" "src/core/b.py";
   file_fact 2 "src/api/a.py" "src/ui/a.py";
   package_fact 3 "src/api/a.py" "sqlalchemy";
@@ -58,6 +61,7 @@ let example = [
   package_fact 10 "src/core/b.py" "requests";
   package_fact 11 "src/core/b.py" "httpx";
   unresolved 12 "src/core/b.py";
+  package_fact 13 "src/core/b.py" "os";
 ]
 
 (** [report hide lines] is the report for the graph of the JSONL [lines] over
@@ -104,7 +108,8 @@ let report_tests =
         "";
         "unread (0 files)";
         "";
-        "unlisted packages: 0";
+        "unlisted stdlib packages: 0";
+        "other unlisted packages: 0";
         "unresolved imports: 0";
         "";
         "10 modules, 0 edges, 0 facts";
@@ -138,7 +143,8 @@ let report_tests =
         "unread (1 file)";
         "  src/core/d.py: syntax error at line 1";
         "";
-        "unlisted packages: 2";
+        "unlisted stdlib packages: 1";
+        "other unlisted packages: 2";
         "unresolved imports: 1";
         "";
         "10 modules, 5 edges, 6 facts";
@@ -169,7 +175,8 @@ let report_tests =
         "unread (1 file)";
         "  src/core/d.py: syntax error at line 1";
         "";
-        "unlisted packages: 2";
+        "unlisted stdlib packages: 1";
+        "other unlisted packages: 2";
         "unresolved imports: 1";
         "";
         "9 modules (1 hidden), 3 edges, 3 facts";
@@ -199,7 +206,8 @@ let report_tests =
         "unread (1 file)";
         "  src/core/d.py: syntax error at line 1";
         "";
-        "unlisted packages: 2";
+        "unlisted stdlib packages: 1";
+        "other unlisted packages: 2";
         "unresolved imports: 1";
         "";
         "7 modules (3 hidden), 4 edges, 5 facts";
@@ -224,7 +232,8 @@ let report_tests =
         "unread (1 file)";
         "  src/core/d.py: syntax error at line 1";
         "";
-        "unlisted packages: 2";
+        "unlisted stdlib packages: 1";
+        "other unlisted packages: 2";
         "unresolved imports: 1";
         "";
         "3 modules (7 hidden), 3 edges, 4 facts";
@@ -254,7 +263,8 @@ let report_tests =
         "unread (1 file)";
         "  src/core/d.py: syntax error at line 1";
         "";
-        "unlisted packages: 2";
+        "unlisted stdlib packages: 1";
+        "other unlisted packages: 2";
         "unresolved imports: 1";
         "";
         "7 modules (3 hidden), 4 edges, 5 facts";
@@ -272,7 +282,8 @@ let report_tests =
         "unread (1 file)";
         "  src/core/d.py: syntax error at line 1";
         "";
-        "unlisted packages: 2";
+        "unlisted stdlib packages: 1";
+        "other unlisted packages: 2";
         "unresolved imports: 1";
         "";
         "0 modules (10 hidden), 0 edges, 0 facts";

@@ -3,7 +3,9 @@
 
 open Perpend_facts
 
-(** The header of a facts file from a provider with every capability. *)
+(** The header of a facts file from a provider with every capability except
+    [package_inventory], which would require a package record for every package
+    that a fact names. *)
 let header =
   {|{"type":"provider","protocol":"perpend.facts/1","name":"python","version":"0.1","languages":["python"],"capabilities":["file_imports","imported_names","package_imports","unresolved","context_flags","file_inventory"]}|}
 
@@ -16,6 +18,11 @@ let file path =
     JSON string, so it may have JSON escapes such as [\n]. *)
 let unread_file path error =
   Printf.sprintf {|{"type":"file","path":"%s","error":"%s"}|} path error
+
+(** [package name ~stdlib] is a package record for [name].  [stdlib] says
+    whether the package is part of the standard library. *)
+let package name ~stdlib =
+  Printf.sprintf {|{"type":"package","name":"%s","stdlib":%b}|} name stdlib
 
 (** [file_fact line subject object_] is a fact on [line] of the file [subject]
     about the file [object_]. *)

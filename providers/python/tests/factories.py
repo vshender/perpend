@@ -6,7 +6,13 @@ import sys
 from pathlib import Path
 
 from perpend_provider_python.provider import Provider
-from perpend_provider_python.records import Evidence, Fact, Flag, Unresolved
+from perpend_provider_python.records import (
+    Evidence,
+    Fact,
+    Flag,
+    Package,
+    Unresolved,
+)
 from perpend_provider_python.resolver import Resolver
 from perpend_provider_python.scanner import DynamicImport, Import, Scan, Scanner
 
@@ -77,18 +83,37 @@ def make_resolver(
     return Resolver(str(root), directories, packages or [])
 
 
-def scan_repository(root: Path, files: dict[str, str]) -> list[Fact | Unresolved]:
-    """Return the facts and the unresolved records of the package `app` in a
-    repository at `root` that has `files`.
+def run_on_repository(root: Path, files: dict[str, str]) -> Provider:
+    """Return a provider that has scanned the package `app` in a repository at
+    `root` that has `files`.
 
     The files, relative paths with their contents, are written to disk.  The
-    root is the search directory.  The records come in the order of the output.
+    root is the search directory.
     """
 
     write_files(root, files)
     provider = Provider(str(root), [str(root)], ["app"])
     provider.run()
-    return [r for r in provider.records() if isinstance(r, Fact | Unresolved)]
+    return provider
+
+
+def scan_repository(root: Path, files: dict[str, str]) -> list[Fact | Unresolved]:
+    """Return the facts and the unresolved records of the provider that
+    `run_on_repository` returns for `root` and `files`, in the order of the
+    output.
+    """
+
+    records = run_on_repository(root, files).records()
+    return [r for r in records if isinstance(r, Fact | Unresolved)]
+
+
+def scan_packages(root: Path, files: dict[str, str]) -> list[Package]:
+    """Return the package records of the provider that `run_on_repository`
+    returns for `root` and `files`, in the order of the output.
+    """
+
+    records = run_on_repository(root, files).records()
+    return [r for r in records if isinstance(r, Package)]
 
 
 def run_provider(*args: str, cwd: Path = FIXTURE) -> subprocess.CompletedProcess[str]:

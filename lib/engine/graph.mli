@@ -22,10 +22,10 @@
     - a package that no module lists.
 
     A user who reads the graph must know that the picture is incomplete before
-    trusting it.  Coverage collects such files and packages from every record
-    that the provider reported.  It also keeps the unresolved records of the
-    provider, and the files that the provider could not read: the facts may
-    lack their imports. *)
+    trusting it.  Coverage collects such files and packages from the records
+    of the provider.  It also keeps the unresolved records of the provider,
+    and the files that the provider could not read: the facts may lack their
+    imports. *)
 
 open Perpend_core
 open Perpend_facts
@@ -60,39 +60,15 @@ module Coverage : sig
       user who reads the graph knows where the picture is incomplete before
       trusting it.
 
-      The graph attributes every file that the provider reported.  A provider
-      names files in three kinds of records, and each kind can name a file
-      that the other kinds do not:
+      The graph attributes every file that a record of the provider names.
+      {!Attribution} defines which module a file belongs to.  A file record, a
+      fact and an unresolved record all name files, and each kind can name a
+      file that the other kinds do not.
 
-      - A file record, {!Perpend_facts.Facts.File}, says that a file exists,
-        with or without imports.  A provider with the [file_inventory]
-        capability sends one for every file that it covers.
-      - A fact, {!Perpend_facts.Facts.Fact}, names its subject, the file that
-        has the import, and its object, the file that the import points to.
-        The object can be a package instead; then the fact names one file,
-        its subject.
-      - An unresolved record, {!Perpend_facts.Facts.Unresolved}, names the file
-        with the import that the provider could not follow.
-
-      Coverage holds:
-
-      - in [unattributed], the files that belong to no module;
-      - in [ambiguous], the files that several modules claim, when no single
-        module wins;
-      - in [unread], the files that the provider could not read;
-      - in [unlisted_packages], the packages that no module lists;
-      - in [unresolved], the imports that the provider could not follow.
-
-      A file that the graph puts in a module is in neither [unattributed] nor
-      [ambiguous].  Neither of these two lists has a file twice, and both are in
-      the order of first mention:
-
-      + the file records;
-      + the facts, with the subject of a fact before its object;
-      + the unresolved records.
-
-      The order is stated here because {!Perpend_facts.Facts.t} keeps the order
-      of the records inside each kind only, not between kinds. *)
+      No list of files has a file twice.  The files are in the order of first
+      mention.  The graph reads the file records first, then the facts, then
+      the unresolved records, so this order can differ from the order of the
+      lines of the facts file. *)
   type t = {
     unattributed : Path.t list;
     (** The files that no pattern of the manifest matches. *)
@@ -101,16 +77,27 @@ module Coverage : sig
         wins, with their candidates as {!Attribution.of_path} gives them. *)
     unread : (Path.t * string) list;
     (** The files that the provider could not read, each with the error of its
-        file record ({!Perpend_facts.Facts.File}), in the order of the file
-        records.  Some or all imports of such a file may be missing from the
-        facts, so the edges may lack occurrences.
+        file record ({!Perpend_facts.Facts.File}).  Some or all imports of such
+        a file may be missing from the facts, so the edges may lack occurrences.
 
-        Such a file is handled like any other file: it has a module, or it is
-        in [unattributed] or in [ambiguous], and a fact that names it is
-        handled like any other fact. *)
-    unlisted_packages : string list;
-    (** The packages that the facts name and that no module lists, each once,
-        in the order of the facts. *)
+        Such a file is still attributed like any other file, so it can also be
+        in [unattributed] or in [ambiguous]. *)
+    unlisted_stdlib_packages : string list;
+    (** The packages of the standard library that the facts name and that no
+        module lists, each once, in the order of the facts.  A package is here
+        when its package record ({!Perpend_facts.Facts.Package}) says that the
+        package is part of the standard library. *)
+    other_unlisted_packages : string list;
+    (** The other packages that the facts name and that no module lists, each
+        once, in the order of the facts.  A package is here when its package
+        record says that the package is not part of the standard library, or
+        when the package has no package record.
+
+        The two lists are separate because [other_unlisted_packages] is where a
+        reader looks for the dependencies that the project chose.  A project can
+        import many packages of the standard library.  If the two kinds were in
+        one list, it would be hard to find the others among the packages of the
+        standard library. *)
     unresolved : Facts.Unresolved.t list;
     (** The imports that the provider could not follow, as it reported them. *)
   }

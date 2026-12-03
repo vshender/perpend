@@ -25,7 +25,8 @@ defines, so a record that breaks the protocol is an error here.
   unread (1 file)
     src/broken/bad.py: syntax error at line 1: invalid syntax
   
-  unlisted packages: 6
+  unlisted stdlib packages: 5
+  other unlisted packages: 1
   unresolved imports: 3
   
   6 modules, 4 edges, 9 facts

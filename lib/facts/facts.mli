@@ -4,10 +4,13 @@
     A provider is an external process that scans the code.  Its output has one
     JSON object per line:
 
-    - first, a header that names the provider;
-    - then a file record for every file that it covers, a fact for every
-      dependency that it found, and an unresolved record for every import that
-      it could not follow.
+    - a header, which names the provider and must be the first line;
+    - a file record for every file that the provider covers;
+    - a package record for every external package that the provider describes;
+    - a fact for every dependency that the provider found;
+    - an unresolved record for every import that the provider could not follow.
+
+    The records after the header can be in any order.
 
     This module gives the OCaml types of those records, a strict reader and a
     writer.
@@ -140,6 +143,8 @@ module Capability : sig
     | File_inventory
     (** A file record for every file it covers, so that files without
         dependencies are known too. *)
+    | Package_inventory
+    (** A package record for every package that a fact names. *)
 
   val of_string : string -> t option
   (** [of_string s] is the capability named [s] in JSON, if any. *)
@@ -187,6 +192,33 @@ module File : sig
         The provider reports such a file instead of dropping it.  Then Perpend
         knows that some or all imports of this file may be missing from the
         facts, and it can say so instead of passing a rule by mistake. *)
+  }
+end
+
+(** An external package that the provider describes. *)
+module Package : sig
+  (** The type of package records, ["type": "package"].
+
+      A fact can name a package, and a package record says what the provider
+      knows about that package.  The record is separate from the facts.  So this
+      knowledge is written once, two facts cannot disagree about a package, and
+      a fact stays the same when the knowledge changes. *)
+  type t = {
+    name : string;
+    (** The package, by the name that the language uses to import it, as in
+        {!Artifact.Package}.  Non-empty. *)
+    stdlib : bool;
+    (** [true] iff the package is part of the standard library of the language:
+        the language itself provides the package.
+
+        - Python: [os], [json].
+        - JavaScript on Node.js: [node:fs].
+
+        A project chooses its dependencies, but not the standard library.
+        With this field, Perpend can tell the two kinds of packages apart.
+
+        The value can depend on the version of the language: a later version
+        can add a package to the standard library or remove one. *)
   }
 end
 
@@ -254,6 +286,8 @@ type t = {
   (** The header. *)
   files : File.t list;
   (** The file records; no path appears twice. *)
+  packages : Package.t list;
+  (** The package records; no name appears twice. *)
   facts : Fact.t list;
   (** The facts. *)
   unresolved : Unresolved.t list;
@@ -278,30 +312,40 @@ val error_to_string : error -> string
 (** [error_to_string e] is [e] as one line: ["line 12: ..."]. *)
 
 val of_string : string -> (t, error) result
-(** [of_string s] reads the JSONL text [s] in two passes and gives the first
-    error that it finds:
+(** [of_string s] is the facts that the JSONL text [s] holds, or the first
+    error that the reader finds.  The reader works in two passes:
 
     - the first pass reads every line as a record and checks its fields;
-    - the second pass checks the records against each other: the header must
-      be the first record and the only header, and no two file records may
-      have the same path.
+    - the second pass checks the records against each other.
 
-    So an invalid line anywhere in the text is reported before a missing
-    header.  The error names the line of the record at fault.
+    So, for example, an invalid line anywhere in the text is reported before a
+    missing header.  The error names the line of the record at fault.
 
     The rules for the text:
 
     - The text must be UTF-8.
     - Every line must be one JSON object with a ["type"]; a blank line is an
       error.
-    - The first line must be the provider header, and no other line may be.
-    - A line may end with ["\r"], and a final newline is allowed. *)
+    - A line may end with ["\r"], and a final newline is allowed.
+
+    The rules for the records:
+
+    - The header must be the first record and the only header.
+    - No two file records may have the same path.
+    - No two package records may have the same name.
+    - When the header has the [package_inventory] capability, every package
+      that a fact names must have a package record.  Without the capability,
+      a fact may name a package that has no record: then the provider says
+      nothing about that package.
+
+    A package record for a package that no fact names is not an error. *)
 
 val to_string : t -> string
 (** [to_string t] prints [t] as JSONL:
 
     - one compact object per line, each line ended by a newline;
-    - the header first, then the files, the facts and the unresolved records;
+    - the header first, then the files, the packages, the facts and the
+      unresolved records;
     - fields in the order of the record declarations above, so that the same
       value always prints the same bytes.
 

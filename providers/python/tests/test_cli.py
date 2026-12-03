@@ -163,12 +163,14 @@ def test_file_that_does_not_parse_has_an_error_and_no_facts(tmp_path: Path) -> N
     result = run_provider("--package", "app", cwd=tmp_path)
 
     # THEN it exits with 0, the file record of the broken file has the line and
-    # the message of the parser, and only the other file gives a fact
+    # the message of the parser, and only the other file gives a fact, with the
+    # package record of os
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines()[1:] == [
         '{"type":"file","path":"app/__init__.py","language":"python",'
         '"error":"syntax error at line 2: invalid syntax"}',
         '{"type":"file","path":"app/good.py","language":"python"}',
+        '{"type":"package","name":"os","stdlib":true}',
         '{"type":"fact","subject":"app/good.py",'
         '"object":{"kind":"package","id":"os"},"precision":"syntactic",'
         '"names":[],"flags":[],"evidence":{"line":1,"text":"import os"}}',

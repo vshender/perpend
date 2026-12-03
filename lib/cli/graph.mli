@@ -29,9 +29,16 @@ val report : hide:Manifest.Id.t list -> Graph.t -> (string, string) result
       break the layout of the report, so every sequence of spaces and ASCII
       control characters in the error is printed as one space, and such a
       sequence at the start or at the end of the error is not printed.
-    - Two lines with numbers: the packages that no module lists, as in
-      ["unlisted packages: 7"], and the imports that the provider could not
-      follow, as in ["unresolved imports: 2"].
+    - Three lines with numbers:
+      {ul
+      {- The packages of the standard library that no module lists, as in
+         ["unlisted stdlib packages: 36"].}
+      {- The other packages that no module lists, as in
+         ["other unlisted packages: 7"].}
+      {- The imports that the provider could not follow, as in
+         ["unresolved imports: 2"].}}
+      {!Perpend_engine.Graph.Coverage} says which packages each of the first
+      two lines counts.
     - A summary line with the number of modules, of edges, and of the facts
       behind these edges, as in ["11 modules, 17 edges, 147 facts"].  A fact
       that is not an occurrence of an edge is not counted.

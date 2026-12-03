@@ -18,7 +18,22 @@ let file lines =
 
 (** The header of a file from a provider with every capability. *)
 let header =
-  {|{"type":"provider","protocol":"perpend.facts/1","name":"python","version":"0.1","languages":["python"],"capabilities":["file_imports","imported_names","package_imports","unresolved","context_flags","file_inventory"]}|}
+  {|{"type":"provider","protocol":"perpend.facts/1","name":"python","version":"0.1","languages":["python"],"capabilities":["file_imports","imported_names","package_imports","unresolved","context_flags","file_inventory","package_inventory"]}|}
+
+(** The header of a file from a provider without the [package_inventory]
+    capability. *)
+let header_without_inventory =
+  {|{"type":"provider","protocol":"perpend.facts/1","name":"python","version":"0.1","languages":["python"],"capabilities":["file_imports","package_imports"]}|}
+
+(** [package_fact_about name] is a fact about the package [name]. *)
+let package_fact_about name =
+  Printf.sprintf
+    {|{"type":"fact","subject":"src/a.py","object":{"kind":"package","id":"%s"},"precision":"syntactic","names":[],"flags":[],"evidence":{"line":3}}|}
+    name
+
+(** A fact about the package [requests]. *)
+let requests_fact =
+  package_fact_about "requests"
 
 (** A file with records of every kind, as [Facts.to_string] prints it. *)
 let example =
@@ -27,6 +42,8 @@ let example =
     {|{"type":"file","path":"src/a.py","language":"python"}|};
     {|{"type":"file","path":"src/b.py"}|};
     {|{"type":"file","path":"src/c.py","language":"python","error":"syntax error at line 1"}|};
+    {|{"type":"package","name":"requests","stdlib":false}|};
+    {|{"type":"package","name":"os","stdlib":true}|};
     {|{"type":"fact","subject":"src/a.py","object":{"kind":"file","id":"src/b.py"},"precision":"syntactic","names":["foo","bar"],"flags":["lazy","guarded"],"evidence":{"line":3,"text":"from b import foo, bar"}}|};
     {|{"type":"fact","subject":"src/a.py","object":{"kind":"package","id":"requests"},"precision":"resolved","names":[],"flags":[],"evidence":{}}|};
     {|{"type":"unresolved","subject":"src/b.py","target":"importlib.import_module(...)","evidence":{"line":40}}|};
@@ -41,7 +58,9 @@ let interleaved =
     {|{"type":"fact","subject":"src/a.py","object":{"kind":"file","id":"src/b.py"},"precision":"syntactic","names":["foo","bar"],"flags":["lazy","guarded"],"evidence":{"line":3,"text":"from b import foo, bar"}}|};
     {|{"type":"file","path":"src/a.py","language":"python"}|};
     {|{"type":"fact","subject":"src/a.py","object":{"kind":"package","id":"requests"},"precision":"resolved","names":[],"flags":[],"evidence":{}}|};
+    {|{"type":"package","name":"requests","stdlib":false}|};
     {|{"type":"file","path":"src/b.py"}|};
+    {|{"type":"package","name":"os","stdlib":true}|};
     {|{"type":"file","path":"src/c.py","language":"python","error":"syntax error at line 1"}|};
   ]
 
@@ -61,6 +80,7 @@ let example_value =
         Unresolved;
         Context_flags;
         File_inventory;
+        Package_inventory;
       ];
     };
     files = [
@@ -71,6 +91,10 @@ let example_value =
         language = Some "python";
         error = Some "syntax error at line 1";
       };
+    ];
+    packages = [
+      { name = "requests"; stdlib = false };
+      { name = "os"; stdlib = true };
     ];
     facts = [
       {
@@ -153,12 +177,23 @@ let of_string_tests =
       (fun () ->
          check (result facts_testable error_testable)
            "of_string"
-           (Ok { example_value with files = []; facts = []; unresolved = [] })
+           (Ok {
+               example_value with
+               files = [];
+               packages = [];
+               facts = [];
+               unresolved = [];
+             })
            (Facts.of_string (file [header])));
     valid_test "no final newline is fine" header;
     valid_test "a Windows newline is fine" (header ^ "\r\n");
     valid_test "field order does not matter"
       {|{"name":"python","type":"provider","capabilities":[],"languages":[],"protocol":"perpend.facts/1","version":"0.1"}|};
+    valid_test "a package record for a package that no fact names is fine"
+      (file [header; {|{"type":"package","name":"os","stdlib":true}|}]);
+    valid_test
+      "without package_inventory, a fact may name a package with no record"
+      (file [header_without_inventory; requests_fact]);
   ]
 
 (** A fact with every field, to damage in the invalid tests. *)
@@ -276,6 +311,36 @@ let of_string_error_tests =
     invalid_test "duplicate file"
       [header; {|{"type":"file","path":"a"}|}; {|{"type":"file","path":"a"}|}]
       ~line:3 ~contains:"duplicate file record: a";
+    invalid_test "empty package name"
+      [header; {|{"type":"package","name":"","stdlib":false}|}]
+      ~line:2 ~contains:"empty package name";
+    invalid_test "package record without stdlib"
+      [header; {|{"type":"package","name":"os"}|}]
+      ~line:2 ~contains:"undefined: stdlib";
+    invalid_test "stdlib not a boolean"
+      [header; {|{"type":"package","name":"os","stdlib":"yes"}|}]
+      ~line:2 ~contains:{|true/false needed: "yes"|};
+    invalid_test "duplicate package"
+      [
+        header_without_inventory;
+        {|{"type":"package","name":"os","stdlib":true}|};
+        {|{"type":"package","name":"os","stdlib":false}|};
+      ]
+      ~line:3 ~contains:"duplicate package record: os";
+    invalid_test
+      "with package_inventory, a fact about a package and no package record"
+      [header; requests_fact]
+      ~line:2 ~contains:"no package record for: requests";
+    invalid_test
+      "with package_inventory, the first fact about a package with no record"
+      [
+        header;
+        {|{"type":"package","name":"os","stdlib":true}|};
+        package_fact_about "os";
+        requests_fact;
+        package_fact_about "httpx";
+      ]
+      ~line:4 ~contains:"no package record for: requests";
     invalid_test "the error is on its line"
       [header; {|{"type":"file","path":"a"}|}; fact; "{"]
       ~line:4 ~contains:"Unexpected end of input";
@@ -405,6 +470,7 @@ let vocabulary_tests =
     capability_test (Unresolved, "unresolved");
     capability_test (Context_flags, "context_flags");
     capability_test (File_inventory, "file_inventory");
+    capability_test (Package_inventory, "package_inventory");
     unknown_test "capability" Capability.of_string;
   ]
 
@@ -487,6 +553,7 @@ module Gen = struct
              Unresolved;
              Context_flags;
              File_inventory;
+             Package_inventory;
            ]) in
     { Provider.name; version; languages; capabilities }
 
@@ -501,13 +568,33 @@ module Gen = struct
     let key (f : File.t) = Path.to_string f.path in
     map (distinct key) (list_small file)
 
+  (** [packages facts] is package records with distinct names: a record for
+      every package that a fact of [facts] names, as the [package_inventory]
+      capability requires, and records for other packages. *)
+  let packages (facts : Fact.t list) =
+    let named =
+      facts |> List.filter_map
+        (fun (fact : Fact.t) ->
+           match fact.object_ with
+           | Package name -> Some name
+           | File _       -> None)
+    in
+    let* others = list_small non_empty in
+    distinct Fun.id (named @ others)
+    |> List.map
+      (fun name ->
+         let+ stdlib = bool in
+         { Package.name; stdlib })
+    |> flatten_list
+
   (** A whole file. *)
   let facts =
+    let* facts = list_small fact in
     let+ provider = provider
     and+ files = files
-    and+ facts = list_small fact
+    and+ packages = packages facts
     and+ unresolved = list_small unresolved in
-    { Facts.provider; files; facts; unresolved }
+    { Facts.provider; files; packages; facts; unresolved }
 end
 
 (** Check that a file printed by [Facts.to_string] reads back to the same

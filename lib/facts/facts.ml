@@ -121,23 +121,26 @@ module Capability = struct
     | Unresolved
     | Context_flags
     | File_inventory
+    | Package_inventory
 
   let to_string = function
-    | File_imports    -> "file_imports"
-    | Imported_names  -> "imported_names"
-    | Package_imports -> "package_imports"
-    | Unresolved      -> "unresolved"
-    | Context_flags   -> "context_flags"
-    | File_inventory  -> "file_inventory"
+    | File_imports      -> "file_imports"
+    | Imported_names    -> "imported_names"
+    | Package_imports   -> "package_imports"
+    | Unresolved        -> "unresolved"
+    | Context_flags     -> "context_flags"
+    | File_inventory    -> "file_inventory"
+    | Package_inventory -> "package_inventory"
 
   let of_string = function
-    | "file_imports"    -> Some File_imports
-    | "imported_names"  -> Some Imported_names
-    | "package_imports" -> Some Package_imports
-    | "unresolved"      -> Some Unresolved
-    | "context_flags"   -> Some Context_flags
-    | "file_inventory"  -> Some File_inventory
-    | _                 -> None
+    | "file_imports"      -> Some File_imports
+    | "imported_names"    -> Some Imported_names
+    | "package_imports"   -> Some Package_imports
+    | "unresolved"        -> Some Unresolved
+    | "context_flags"     -> Some Context_flags
+    | "file_inventory"    -> Some File_inventory
+    | "package_inventory" -> Some Package_inventory
+    | _                   -> None
 
   let t_of_yojson, yojson_of_t =
     json_enum "capability" of_string to_string
@@ -213,6 +216,20 @@ module File = struct
     t
 end
 
+module Package = struct
+  type t = {
+    name : string;
+    stdlib : bool;
+  } [@@deriving yojson]
+
+  (** [t_of_yojson json] is the derived reader plus the checks the types cannot
+      express. *)
+  let t_of_yojson json =
+    let t = t_of_yojson json in
+    non_empty json "package name" t.name;
+    t
+end
+
 module Evidence = struct
   type t = {
     line : int option [@yojson.option];
@@ -268,6 +285,7 @@ end
 type t = {
   provider : Provider.t;
   files : File.t list;
+  packages : Package.t list;
   facts : Fact.t list;
   unresolved : Unresolved.t list;
 }
@@ -323,6 +341,8 @@ type record =
   (** The provider header. *)
   | File of File.t
   (** A file record. *)
+  | Package of Package.t
+  (** A package record. *)
   | Fact of Fact.t
   (** A fact record. *)
   | Unresolved of Unresolved.t
@@ -349,6 +369,7 @@ let record_of_line line =
   match kind with
   | "provider"   -> Header (provider_of_fields rest)
   | "file"       -> File (File.t_of_yojson (`Assoc rest))
+  | "package"    -> Package (Package.t_of_yojson (`Assoc rest))
   | "fact"       -> Fact (Fact.t_of_yojson (`Assoc rest))
   | "unresolved" -> Unresolved (Unresolved.t_of_yojson (`Assoc rest))
   | _            -> fail "unknown record type %S" kind
@@ -420,33 +441,88 @@ let header_of_records records =
   | [] ->
     Error { line = 1; message = "provider header expected" }
 
+(** [check_distinct what key records] is an error at the first record whose key
+    an earlier record has.  [what] names the kind of the checked records in the
+    message.  [key record] is the value that must be distinct, such as the path
+    of a file record, or [None] when [record] is of another kind. *)
+let check_distinct what key records =
+  let seen = Hashtbl.create 64 in
+
+  (* [check_distinct_aux records] is an error at the first record of [records]
+     whose key is in [seen].  [seen] has the keys of the records that are
+     already checked. *)
+  let rec check_distinct_aux = function
+    | [] -> Ok ()
+    | (lineno, record) :: rest ->
+      begin match key record with
+        | Some k when Hashtbl.mem seen k ->
+          let message = Printf.sprintf "duplicate %s record: %s" what k in
+          Error { line = lineno; message }
+        | Some k ->
+          Hashtbl.add seen k ();
+          check_distinct_aux rest
+        | None -> check_distinct_aux rest
+      end
+  in
+  check_distinct_aux records
+
 (** [check_distinct_files records] is an error at the first file record whose
     path an earlier file record has. *)
 let check_distinct_files records =
-  let seen = Hashtbl.create 64 in
-  let rec check = function
-    | [] -> Ok ()
-    | (lineno, File file) :: rest ->
-      let path = Path.to_string file.path in
-      if Hashtbl.mem seen path then
-        Error { line = lineno; message = "duplicate file record: " ^ path }
-      else begin
-        Hashtbl.add seen path ();
-        check rest
-      end
-    | _ :: rest -> check rest
-  in
-  check records
+  records |> check_distinct "file"
+    (function
+      | File file -> Some (Path.to_string file.path)
+      | _         -> None)
+
+(** [check_distinct_packages records] is an error at the first package record
+    whose name an earlier package record has. *)
+let check_distinct_packages records =
+  records |> check_distinct "package"
+    (function
+      | Package package -> Some package.name
+      | _               -> None)
+
+(** [check_package_inventory provider records] is an error at the first fact
+    about a package that has no package record, when [provider] has the
+    [Package_inventory] capability.  Without the capability, nothing is
+    checked. *)
+let check_package_inventory (provider : Provider.t) records =
+  if not (List.mem Capability.Package_inventory provider.capabilities) then
+    Ok ()
+  else begin
+    let known = Hashtbl.create 64 in
+    records |> List.iter
+      (function
+        | _, Package package -> Hashtbl.replace known package.name ()
+        | _                  -> ());
+
+    (* [missing record] is the line and the name of the package of [record],
+       when [record] is a fact about a package that has no package record. *)
+    let missing = function
+      | lineno, Fact { object_ = Package name; _ }
+        when not (Hashtbl.mem known name) ->
+        Some (lineno, name)
+      | _ -> None
+    in
+
+    match List.find_map missing records with
+    | Some (lineno, name) ->
+      Error { line = lineno; message = "no package record for: " ^ name }
+    | None -> Ok ()
+  end
 
 let of_string s =
   let open Result.Syntax in
   let* records = records_of_lines (lines s) in
   let* provider = header_of_records records in
-  let+ () = check_distinct_files records in
+  let* () = check_distinct_files records in
+  let* () = check_distinct_packages records in
+  let+ () = check_package_inventory provider records in
   let select f = List.filter_map f records in
   {
     provider;
     files = select (function _, File f -> Some f | _ -> None);
+    packages = select (function _, Package p -> Some p | _ -> None);
     facts = select (function _, Fact f -> Some f | _ -> None);
     unresolved = select (function _, Unresolved u -> Some u | _ -> None);
   }
@@ -472,6 +548,8 @@ let to_string t =
   let header = [("protocol", `String protocol)] in
   record "provider" header (Provider.yojson_of_t t.provider);
   t.files |> List.iter (fun f -> record "file" [] (File.yojson_of_t f));
+  t.packages |> List.iter
+    (fun p -> record "package" [] (Package.yojson_of_t p));
   t.facts |> List.iter (fun f -> record "fact" [] (Fact.yojson_of_t f));
   t.unresolved |> List.iter
     (fun u -> record "unresolved" [] (Unresolved.yojson_of_t u));

@@ -27,6 +27,7 @@ CAPABILITIES = (
     "unresolved",
     "context_flags",
     "file_inventory",
+    "package_inventory",
 )
 """What the provider is able to report, listed in the header.  The protocol
 says what each name promises.
@@ -121,6 +122,29 @@ class File:
     A file with an error has no facts and no unresolved records: its imports are
     missing from the output.  The record says so, and Perpend can then show that
     the facts are not complete.
+    """
+
+
+@dataclass(frozen=True)
+class Package:
+    """An external package that a fact names.  The record says what the provider
+    knows about the package.
+
+    The record is printed for every external package that a fact names, as the
+    capability `package_inventory` promises.
+    """
+
+    type: Literal["package"] = field(default="package", init=False)
+    """The type of the record, as the protocol names it."""
+
+    name: str
+    """The package: the top-level name of the imported module, as in the `id`
+    of an `Artifact`.
+    """
+
+    stdlib: bool
+    """Whether the package is part of the standard library, as `os` is: the name
+    is in `sys.stdlib_module_names` of the Python that runs the provider.
     """
 
 
@@ -235,7 +259,7 @@ class Unresolved:
     """Where it is written."""
 
 
-type Record = Header | File | Fact | Unresolved
+type Record = Header | File | Package | Fact | Unresolved
 """A record of the output: one line of it."""
 
 

@@ -85,8 +85,12 @@ let report ~hide (graph : Graph.t) =
     and unread =
       Report.section "unread" (List.map unread_file graph.coverage.unread)
     and numbers =
-      Printf.sprintf "unlisted packages: %d\nunresolved imports: %d\n"
-        (List.length graph.coverage.unlisted_packages)
+      Printf.sprintf
+        "unlisted stdlib packages: %d\n\
+         other unlisted packages: %d\n\
+         unresolved imports: %d\n"
+        (List.length graph.coverage.unlisted_stdlib_packages)
+        (List.length graph.coverage.other_unlisted_packages)
         (List.length graph.coverage.unresolved)
     and summary =
       let hidden_count = List.length graph.nodes - List.length nodes

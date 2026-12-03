@@ -403,36 +403,76 @@ let unread_tests =
       ];
   ]
 
-(** Test cases for the packages of coverage. *)
+(** Test cases for the packages of coverage: each names the records, the
+    expected [other_unlisted_packages] and the expected
+    [unlisted_stdlib_packages]. *)
 let packages_tests =
   let open Alcotest in
-  let packages_test name lines expected =
+  let packages_test name lines ~other ~stdlib =
     test_case
       name
       `Quick
       (fun () ->
-         check (list string) "unlisted_packages"
-           expected (graph lines).coverage.unlisted_packages)
+         let coverage = (graph lines).coverage in
+         check (list string) "other_unlisted_packages"
+           other coverage.other_unlisted_packages;
+         check (list string) "unlisted_stdlib_packages"
+           stdlib coverage.unlisted_stdlib_packages)
   in [
     packages_test "a package that no module lists"
       [package_fact 1 "src/api/a.py" "requests"]
-      ["requests"];
+      ~other:["requests"] ~stdlib:[];
     packages_test "a listed package is not unlisted"
       [package_fact 1 "src/api/a.py" "sqlalchemy"]
-      [];
+      ~other:[] ~stdlib:[];
     packages_test "every package once, in the order of first mention"
       [
         package_fact 1 "src/api/a.py" "requests";
         package_fact 2 "src/api/a.py" "httpx";
         package_fact 3 "src/core/b.py" "requests";
       ]
-      ["requests"; "httpx"];
+      ~other:["requests"; "httpx"] ~stdlib:[];
     packages_test "an unattributed subject does not hide the package"
       [package_fact 1 "setup.py" "requests"]
-      ["requests"];
+      ~other:["requests"] ~stdlib:[];
     packages_test "an ambiguous subject does not hide the package"
       [package_fact 1 "src/core/tests/a.css" "requests"]
-      ["requests"];
+      ~other:["requests"] ~stdlib:[];
+    packages_test
+      "a package of the standard library is in unlisted_stdlib_packages only"
+      [
+        package "os" ~stdlib:true;
+        package_fact 1 "src/api/a.py" "os";
+        package_fact 2 "src/api/a.py" "requests";
+      ]
+      ~other:["requests"] ~stdlib:["os"];
+    packages_test
+      "a package whose record has stdlib false is in other_unlisted_packages"
+      [
+        package "requests" ~stdlib:false;
+        package_fact 1 "src/api/a.py" "requests";
+      ]
+      ~other:["requests"] ~stdlib:[];
+    packages_test "a listed package of the standard library is in neither list"
+      [
+        package "sqlalchemy" ~stdlib:true;
+        package_fact 1 "src/api/a.py" "sqlalchemy";
+      ]
+      ~other:[] ~stdlib:[];
+    packages_test
+      "every package of the standard library once, in order of first mention"
+      [
+        package "json" ~stdlib:true;
+        package "os" ~stdlib:true;
+        package_fact 1 "src/api/a.py" "os";
+        package_fact 2 "src/api/a.py" "json";
+        package_fact 3 "src/core/b.py" "os";
+      ]
+      ~other:[] ~stdlib:["os"; "json"];
+    packages_test
+      "a package record for a package that no fact names adds no package"
+      [package "os" ~stdlib:true]
+      ~other:[] ~stdlib:[];
   ]
 
 (** Test cases for the unresolved records of coverage. *)

@@ -251,16 +251,31 @@ let graph_cmd =
       "Prints a line for every module, in the order of the manifest, and \
        under it a line for every module that it depends on, with the number \
        of facts.";
+    `P "Then come these parts of the report, in this order:";
+    `I ("$(b,unattributed)",
+        "The files that no pattern of the manifest matches.  The facts about \
+         such files are missing from the graph.");
+    `I ("$(b,ambiguous)",
+        "The files that patterns of several modules match and that no single \
+         module wins.  Such a file has its candidates after a colon: the \
+         competing patterns, each with its module.  The facts about such \
+         files are missing from the graph too.");
+    `I ("$(b,unread)",
+        "The files that the provider could not read, each with the error that \
+         the provider gave.  The graph may lack the dependencies of such \
+         files.");
+    `I ("$(b,unlisted stdlib packages)",
+        "The number of packages that no module lists and that the provider \
+         reported as part of the standard library of the language.  The facts \
+         about such packages are missing from the graph.");
+    `I ("$(b,other unlisted packages)",
+        "The number of the other packages that no module lists.  The facts \
+         about such packages are missing from the graph too.");
+    `I ("$(b,unresolved imports)",
+        "The number of imports that the provider could not follow.");
     `P
-      "Then it lists the files that belong to no module or to several: the \
-       facts about such files are missing from the graph.  Then it lists the \
-       files that the provider could not read, each with the error that the \
-       provider gave: the graph may lack the dependencies of such files.";
-    `P
-      "Then it gives the number of packages that no module lists and the \
-       number of imports that the provider could not follow.  The facts \
-       about such packages are missing from the graph too.  The last line \
-       gives the number of modules, of dependencies and of facts.";
+      "The last line gives the number of modules, of dependencies and of \
+       facts.";
     `P
       "None of these files, packages and imports makes the command fail: the \
        exit code is still 0.";

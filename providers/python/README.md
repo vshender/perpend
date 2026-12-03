@@ -17,6 +17,8 @@ output has one JSON object per line:
 - a header;
 - a record per covered file (see Use), with an error when the provider could not
   scan the file (see Errors);
+- a record per external package that the facts name; the record says whether
+  the package is part of the standard library of Python (see Limits);
 - a fact per dependency;
 - unresolved records: imports that the provider cannot follow to a file or to an
   external package, such as `import app.missing` when `app` is a package of the
@@ -176,6 +178,17 @@ differ from what Python imports when the code runs.  The known cases:
 - On some platforms, such as Windows or macOS, Python matches module names
   without case when the environment variable `PYTHONCASEOK` is set.  The
   provider always matches them with case.
+
+The record of an external package says whether the name of the package is in
+`sys.stdlib_module_names` of the Python that runs the provider.  This list can
+differ from the standard library of the Python that the project is written for:
+
+- A module that an older Python had and the Python of the provider does not
+  have, such as `distutils`, is reported as a package that is not part of the
+  standard library.
+- A module that the Python of the provider has and an older Python did not have,
+  such as `graphlib`, is reported as part of the standard library, even when the
+  project installs a package with that name for the older Python.
 
 ## Errors
 

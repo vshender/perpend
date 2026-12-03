@@ -1,4 +1,4 @@
-{"type":"provider","protocol":"perpend.facts/1","name":"python","version":"0.1","languages":["python"],"capabilities":["file_imports","imported_names","package_imports","unresolved","context_flags","file_inventory"]}
+{"type":"provider","protocol":"perpend.facts/1","name":"python","version":"0.1","languages":["python"],"capabilities":["file_imports","imported_names","package_imports","unresolved","context_flags","file_inventory","package_inventory"]}
 {"type":"file","path":"src/app/__init__.py","language":"python"}
 {"type":"file","path":"src/app/core/__init__.py","language":"python"}
 {"type":"file","path":"src/app/core/models.py","language":"python"}
@@ -10,6 +10,12 @@
 {"type":"file","path":"src/app/web/views.py","language":"python"}
 {"type":"file","path":"src/broken/__init__.py","language":"python"}
 {"type":"file","path":"src/broken/bad.py","language":"python","error":"syntax error at line 1: invalid syntax"}
+{"type":"package","name":"dataclasses","stdlib":true}
+{"type":"package","name":"html","stdlib":true}
+{"type":"package","name":"importlib","stdlib":true}
+{"type":"package","name":"json","stdlib":true}
+{"type":"package","name":"typing","stdlib":true}
+{"type":"package","name":"yaml","stdlib":false}
 {"type":"fact","subject":"src/app/core/models.py","object":{"kind":"package","id":"json"},"precision":"syntactic","names":[],"flags":[],"evidence":{"line":1,"text":"import json"}}
 {"type":"fact","subject":"src/app/core/models.py","object":{"kind":"package","id":"dataclasses"},"precision":"syntactic","names":["dataclass"],"flags":[],"evidence":{"line":2,"text":"from dataclasses import dataclass"}}
 {"type":"fact","subject":"src/app/core/storage.py","object":{"kind":"file","id":"src/app/core/models.py"},"precision":"syntactic","names":[],"flags":[],"evidence":{"line":1,"text":"from . import models"}}

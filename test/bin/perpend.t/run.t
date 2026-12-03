@@ -73,14 +73,23 @@ One file at a time, with the default manifest or another one.
   $ perpend which src/ui/tests/a.css
   ambiguous: **/*.css (styles), **/tests/** (tests)
 
-The graph of the facts that a provider printed: a line per module in manifest
-order with the modules that it depends on, then the files without a single
-module, then the files that the provider could not read, then the numbers of
-unlisted packages and unresolved imports, then the summary.
+The report on the graph of the facts that a provider printed has these parts:
+
+- a line per module in manifest order, with the modules that it depends on;
+- the files without a single module;
+- the files that the provider could not read;
+- the number of unlisted packages of the standard library;
+- the number of the other unlisted packages;
+- the number of unresolved imports;
+- the summary.
+
+The provider says in a package record that `os` is part of the standard
+library.
 
   $ cat > facts.jsonl <<EOF
   > {"type":"provider","protocol":"perpend.facts/1","name":"python","version":"0.1","languages":["python"],"capabilities":["file_imports","package_imports","unresolved"]}
   > {"type":"file","path":"src/core/c.py","error":"syntax error at line 1"}
+  > {"type":"package","name":"os","stdlib":true}
   > {"type":"fact","subject":"src/ui/b.py","object":{"kind":"file","id":"src/core/a.py"},"precision":"syntactic","names":[],"flags":[],"evidence":{"line":1}}
   > {"type":"fact","subject":"src/ui/b.py","object":{"kind":"file","id":"src/core/a.py"},"precision":"syntactic","names":[],"flags":[],"evidence":{"line":2}}
   > {"type":"fact","subject":"src/core/a.py","object":{"kind":"package","id":"sqlalchemy"},"precision":"syntactic","names":[],"flags":[],"evidence":{"line":3}}
@@ -88,6 +97,7 @@ unlisted packages and unresolved imports, then the summary.
   > {"type":"fact","subject":"src/ui/b.py","object":{"kind":"file","id":"src/ui/tests/a.css"},"precision":"syntactic","names":[],"flags":[],"evidence":{"line":5}}
   > {"type":"fact","subject":"setup.py","object":{"kind":"file","id":"src/core/a.py"},"precision":"syntactic","names":[],"flags":[],"evidence":{"line":6}}
   > {"type":"unresolved","subject":"src/ui/b.py","target":"importlib.import_module(...)","evidence":{"line":7}}
+  > {"type":"fact","subject":"src/core/a.py","object":{"kind":"package","id":"os"},"precision":"syntactic","names":[],"flags":[],"evidence":{"line":8}}
   > EOF
   $ perpend graph --facts facts.jsonl
   core
@@ -107,7 +117,8 @@ unlisted packages and unresolved imports, then the summary.
   unread (1 file)
     src/core/c.py: syntax error at line 1
   
-  unlisted packages: 1
+  unlisted stdlib packages: 1
+  other unlisted packages: 1
   unresolved imports: 1
   
   5 modules, 2 edges, 3 facts
@@ -129,7 +140,8 @@ to it.
   unread (1 file)
     src/core/c.py: syntax error at line 1
   
-  unlisted packages: 1
+  unlisted stdlib packages: 1
+  other unlisted packages: 1
   unresolved imports: 1
   
   3 modules (2 hidden), 0 edges, 0 facts
@@ -147,7 +159,8 @@ Another manifest gives another graph of the same facts.
   unread (1 file)
     src/core/c.py: syntax error at line 1
   
-  unlisted packages: 2
+  unlisted stdlib packages: 1
+  other unlisted packages: 2
   unresolved imports: 1
   
   1 module, 0 edges, 0 facts

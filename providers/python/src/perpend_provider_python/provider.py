@@ -1,6 +1,7 @@
 """The provider: the files of the packages and the records of their imports."""
 
 import os
+import sys
 from typing import final
 
 from perpend_provider_python.errors import FileError, ProviderError
@@ -9,6 +10,7 @@ from perpend_provider_python.records import (
     Fact,
     File,
     Header,
+    Package,
     Record,
     Unresolved,
     call_target,
@@ -34,6 +36,21 @@ def _is_utf_8(text: str) -> bool:
     except UnicodeEncodeError:
         return False
     return True
+
+
+def _is_stdlib(name: str) -> bool:
+    """Return whether the top-level module `name` is part of the standard
+    library.
+
+    The answer is whether `name` is in `sys.stdlib_module_names` of the Python
+    that runs the provider.  This list is the same on every platform: it has
+    the modules of the other platforms too, such as `winreg`.  The list changes
+    with the version of Python: a module that an older version had and the
+    version of the provider does not have, such as `distutils`, is not in the
+    list.
+    """
+
+    return name in sys.stdlib_module_names
 
 
 def _sort_key(record: Fact | Unresolved) -> tuple[int, str, str]:
@@ -396,15 +413,22 @@ class Provider:
         return Fact(subject, file_artifact(location.file), [], flags, where)
 
     def records(self) -> list[Record]:
-        """Return every record of the output.
+        """Return every record of the output, in this order:
 
-        The header comes first, as the protocol requires.  The file records
-        follow, sorted by path, then the facts and then the unresolved records,
-        each in the order of the files and of their lines.  So the same
-        repository always gives the same output.
+        - the header, which the protocol requires to be the first record;
+        - the file records, which are sorted by path;
+        - a package record for every external package that a fact names; these
+          records are sorted by name;
+        - the facts, in the order of the files and of their lines;
+        - the unresolved records, in the same order.
+
+        So the same repository gives the same output under the same version of
+        Python.
         """
 
         files = [
             File(path, "python", self.errors.get(path)) for path in sorted(self.files)
         ]
-        return [Header(), *files, *self.facts, *self._unresolved]
+        names = {f.object.id for f in self.facts if f.object.kind == "package"}
+        packages = [Package(name, _is_stdlib(name)) for name in sorted(names)]
+        return [Header(), *files, *packages, *self.facts, *self._unresolved]
