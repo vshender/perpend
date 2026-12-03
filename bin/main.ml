@@ -180,13 +180,16 @@ let files_cmd =
        files, in the order of the manifest: the id of the module, the number \
        of its files, and its files.  A directory of files can be folded into \
        one line, as described below.";
+    `P "Then come these parts of the report, in this order:";
+    `I ("$(b,unattributed)",
+        "The files that no pattern of the manifest matches.");
+    `I ("$(b,ambiguous)",
+        "The files that patterns of several modules match and that no single \
+         module wins.  Such a file has its candidates after a colon: the \
+         competing patterns, each with its module.");
     `P
-      "Then it prints the section $(b,unattributed), with the files that no \
-       pattern matches, and the section $(b,ambiguous), with the files that \
-       patterns of several modules match and that no single module wins.  \
-       An ambiguous file has its candidates after a colon: the competing \
-       patterns, each with its module.  The last line gives the number of \
-       files, of unattributed files and of ambiguous files.";
+      "The last line gives the number of files, of unattributed files and of \
+       ambiguous files.";
     `P
       "By default, a directory is folded when it has two files or more \
        under it, at any depth, and all of them have the same verdict: they \
